@@ -16,10 +16,15 @@
 ------------------
 
 -- See https://wiki.hypr.land/Configuring/Basics/Monitors/
--- Matched by description since DP-N numbering changes between boots.
--- ASUS PA278CV is rotated 90° CCW (transform 3 = 270°).
-hl.monitor({ output = "desc:ASUSTek COMPUTER INC PA278CV S1LMQS028060", mode = "2560x1440@59.951", position = "2560x0", scale = 1, transform = 3 })
-hl.monitor({ output = "desc:LG Electronics LG ULTRAGEAR 312NTPC2F520", mode = "preferred", position = "0x0", scale = 1 })
+local hyprDir = os.getenv("HOME") .. "/.config/hypr"
+local activeLayout = hyprDir .. "/active-layout.lua"
+local layoutFile = io.open(activeLayout, "r")
+if layoutFile then
+    layoutFile:close()
+    dofile(activeLayout)
+else
+    dofile(hyprDir .. "/desk-layout.lua")
+end
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 
 ---------------------
@@ -235,6 +240,7 @@ hl.gesture({
 local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 
 -- See https://wiki.hypr.land/Configuring/Basics/Binds/ for more
+hl.bind(mainMod .. " + ALT + P", hl.dsp.exec_cmd("~/.config/hypr/toggle-tv"), { description = "Toggle Hisense TV and desk monitors" })
 hl.bind(mainMod .. " + return", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))

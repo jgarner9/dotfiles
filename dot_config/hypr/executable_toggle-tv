@@ -1,0 +1,27 @@
+#!/bin/bash
+set -eu
+cd -- "$HOME/.config/hypr"
+exec 9>"${XDG_RUNTIME_DIR}/hypr-tv-toggle.lock"
+flock -n 9 || exit 0
+layout=desk
+if [[ $(readlink active-layout.lua) != tv-layout.lua ]]; then
+    for status in /sys/class/drm/card*-HDMI-A-1/status; do
+        [[ -r $status && $(<"$status") == connected ]] || continue
+        layout=tv
+        break
+    done
+fi
+select_layout() {
+    ln -sfn "$1-layout.lua" active-layout.next
+    mv -Tf active-layout.next active-layout.lua
+    touch hyprland.lua
+}
+select_layout "$layout"
+if [[ $layout == tv ]]; then
+    for ((i=0; i<50; i++)); do
+        [[ $(<"${status%/status}/enabled") == enabled ]] && exit 0
+        sleep 0.1
+    done
+    select_layout desk
+    notify-send "Display switch" "HDMI did not activate. Restored desk monitors."
+fi
