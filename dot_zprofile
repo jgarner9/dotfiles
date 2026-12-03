@@ -3,6 +3,9 @@
 # live in ~/.config/zsh/macos.zsh.
 eval "$(/opt/homebrew/bin/brew shellenv zsh)"
 
+# install casks into ~/Applications, so most need no admin rights or sudo
+export HOMEBREW_CASK_OPTS="--appdir=~/Applications"
+
 # load keychain-stored keys into ssh-agent at login: git signs commits with
 # the public key path in ~/.config/git/config, which needs the private key in
 # the agent before the first commit, not only after the first ssh connection

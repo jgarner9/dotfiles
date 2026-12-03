@@ -61,6 +61,18 @@ bindkey '^[[B' history-beginning-search-forward
 # personal tools (dotfiles dot_local/bin)
 export PATH="$HOME/.local/bin:$PATH"
 
+# Go: `go install` puts binaries in $GOPATH/bin
+export GOPATH="$HOME/go"
+export PATH="$GOPATH/bin:$PATH"
+
+# pyenv, only where it is installed
+export PYENV_ROOT="$HOME/.pyenv"
+[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
+command -v pyenv >/dev/null && eval "$(pyenv init - zsh)"
+
+# Claude Code through headroom, where headroom is installed
+command -v headroom >/dev/null && alias dev="headroom wrap claude"
+
 # bud is the editor; kitty and zellij pick this up instead of naming one
 export EDITOR="bud"
 export VISUAL="bud"
