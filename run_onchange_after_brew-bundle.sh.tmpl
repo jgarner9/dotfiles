@@ -13,5 +13,11 @@ if ! command -v brew >/dev/null; then
 	exit 1
 fi
 
+# casks this machine skips: set brewCaskSkip under [data] in this machine's
+# ~/.config/chezmoi/chezmoi.toml (local, never synced)
+{{ if hasKey . "brewCaskSkip" -}}
+export HOMEBREW_BUNDLE_CASK_SKIP="${HOMEBREW_BUNDLE_CASK_SKIP:-} {{ .brewCaskSkip }}"
+{{ end -}}
+
 brew bundle --no-upgrade --file={{ joinPath .chezmoi.sourceDir "Brewfile" | quote }}
 {{ end -}}

@@ -7,3 +7,6 @@ eval "$(/opt/homebrew/bin/brew shellenv zsh)"
 # the public key path in ~/.config/git/config, which needs the private key in
 # the agent before the first commit, not only after the first ssh connection
 ssh-add --apple-load-keychain &>/dev/null &!
+
+# machine-local overrides, not tracked by chezmoi
+[[ -f $HOME/.zprofile.local ]] && source "$HOME/.zprofile.local"

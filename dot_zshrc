@@ -93,3 +93,6 @@ case $OSTYPE in
 esac
 [[ -n ${_os_zshrc:-} && -f $_os_zshrc ]] && source "$_os_zshrc"
 unset _os_zshrc
+
+# machine-local overrides, not tracked by chezmoi
+[[ -f $HOME/.zshrc.local ]] && source "$HOME/.zshrc.local"
