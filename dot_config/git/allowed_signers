@@ -1,0 +1,2 @@
+# Keys git trusts when verifying commit and tag signatures. Update when the signing key changes.
+garnerjasonj@icloud.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4oxwWlMRj+fI6y+DFnVbeIrbkCXZy3RPWlpPt0lHIX

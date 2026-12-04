@@ -11,7 +11,7 @@ ones for its OS:
 
 | | Arch | macOS |
 | --- | --- | --- |
-| zsh | `dot_config/zsh/arch.zsh` | `dot_config/zsh/macos.zsh`, `dot_zprofile` |
+| zsh | `dot_config/zsh/arch.zsh` | `dot_zshenv`, `dot_config/zsh/macos.zsh`, `dot_zprofile` |
 | kitty | `dot_config/kitty/linux.conf` | `dot_config/kitty/macos.conf` |
 | Window manager | `dot_config/hypr`, `dot_config/waybar` | `dot_config/aerospace` |
 | Packages | | `Brewfile` |
@@ -60,7 +60,10 @@ SSH also adds keys automatically on first use via `AddKeysToAgent`.
 Load the Git key with `ssh-add` before signing a commit without first using SSH.
 macOS uses its existing Keychain setup.
 
-`dot_config/git/config.tmpl` is the shared git config at `~/.config/git/config`.
-The signing key path comes from the home dir, so the same file works on both
-OSes. Don't keep a `~/.gitconfig` as well: git reads both, and settings in
-`~/.gitconfig` override this one.
+`dot_config/git/config` is the shared git config at `~/.config/git/config`.
+Nothing in it is machine-specific: its paths all use `~`, which git expands,
+so the same file works on both OSes. Don't keep a `~/.gitconfig` as well: git
+reads both, and settings in `~/.gitconfig` override this one.
+`dot_config/git/allowed_signers` is the trust list that `gpg.ssh.allowedSignersFile`
+points to, so git can verify commit and tag signatures locally. Update it when
+the signing key changes.

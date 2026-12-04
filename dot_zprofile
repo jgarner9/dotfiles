@@ -1,6 +1,3 @@
-# macOS login shells only: environment, never aliases. zellij panes are
-# non-login shells and inherit this environment but not aliases, so aliases
-# live in ~/.config/zsh/macos.zsh.
 eval "$(/opt/homebrew/bin/brew shellenv zsh)"
 
 # install casks into ~/Applications, so most need no admin rights or sudo

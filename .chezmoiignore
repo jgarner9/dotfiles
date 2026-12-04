@@ -6,7 +6,7 @@ Brewfile
   OS split. Each machine only gets the files for its own OS:
 
     Arch only:   Hyprland, waybar, wallpapers, ~/.config/zsh/arch.zsh
-    macOS only:  ~/.zprofile, ~/.config/zsh/macos.zsh, kitty/macos.conf, AeroSpace
+    macOS only:  ~/.zshenv, ~/.zprofile, ~/.config/zsh/macos.zsh, kitty/macos.conf, AeroSpace
     Linux only:  kitty/linux.conf (kitty includes ${KITTY_OS}.conf)
 
   Everything else is shared. To add an OS-specific file, put it under its
@@ -32,7 +32,9 @@ arch-ssh-agent.sh
 {{ end }}
 
 {{ if ne .chezmoi.os "darwin" }}
-# macOS-only (.zprofile loads Homebrew and the macOS keychain)
+# macOS-only (.zshenv and .zprofile load Homebrew; .zprofile also loads the
+# macOS keychain)
+.zshenv
 .zprofile
 .config/aerospace
 .config/aerospace/**
@@ -44,3 +46,8 @@ arch-ssh-agent.sh
 # Linux-only
 .config/kitty/linux.conf
 {{ end }}
+
+# The opencode config is its own git repository. Its .git directory is not
+# dotfiles, so it is neither committed nor applied.
+.config/opencode/.git
+.config/opencode/.git/**

@@ -1,0 +1,22 @@
+# Git's per-user config, shared by every machine. Lives at the XDG path
+# (~/.config/git/config) so macOS and Linux use the same file.
+[init]
+	# Matches GitHub's default, so a new repo's first push needs no rename.
+	defaultBranch = main
+[user]
+	name = jgarner9
+	email = garnerjasonj@icloud.com
+	signingkey = ~/.ssh/id_ed25519_git.pub
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	# Trust list for checking signatures locally (git log --show-signature,
+	# git tag -v). GitHub checks against the keys on the account instead.
+	allowedSignersFile = ~/.config/git/allowed_signers
+[commit]
+	gpgsign = true
+[tag]
+	# Signed for the same reason as commits: so tags can be verified as yours.
+	gpgsign = true
+[pull]
+	rebase = true

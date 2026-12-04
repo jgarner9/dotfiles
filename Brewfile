@@ -10,8 +10,9 @@ tap "nikitabobko/tap"
 brew "bat"
 brew "fzf"
 brew "lsd"
-brew "zellij"
 brew "zoxide"
+brew "zsh-autosuggestions"
+brew "zsh-syntax-highlighting"
 
 # search and code tools
 brew "ast-grep"

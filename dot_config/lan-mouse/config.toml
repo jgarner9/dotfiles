@@ -1,0 +1,7 @@
+[[clients]]
+hostname = "homie.local"
+ips = ["10.0.6.205"]
+position = "top"
+activate_on_startup = true
+
+[authorized_fingerprints]

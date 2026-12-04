@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode-go/glm-5.4",
+  "update": "auto",
+  "shell": "/bin/zsh",
+  "default_agent": "bud",
+  "agents": {
+    "plan": { "disabled": true },
+    "explore": { "disabled": true }
+  }
+}
