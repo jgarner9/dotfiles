@@ -1,6 +1,6 @@
 # 0002. Permission policy: edits are reviewed, reversible actions are allowed
 
-Status: Proposed
+Status: Accepted 2026-12-05
 
 ## Context
 
