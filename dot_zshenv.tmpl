@@ -1,0 +1,23 @@
+# Every zsh reads this first (login, interactive and scripts alike), so the
+# basics are on PATH everywhere, not only in interactive and login shells.
+# Kept unique for nested shells.
+typeset -U path PATH
+{{- if eq .chezmoi.os "darwin" }}
+
+# Homebrew: brew shellenv prepends to path, fpath and INFOPATH every time it
+# runs, so those stay unique too.
+typeset -U fpath FPATH
+typeset -UT INFOPATH infopath
+eval "$(/opt/homebrew/bin/brew shellenv zsh)"
+{{- end }}
+
+export PATH="$HOME/.local/bin:$PATH"
+{{- if eq .chezmoi.os "linux" }}
+
+# One ssh-agent (systemd user socket) for the whole session: ly's login shell
+# reads this before starting Hyprland, so desktop apps and non-interactive
+# shells inherit it. An agent forwarded over SSH is left alone.
+if [[ -z ${SSH_AUTH_SOCK:-} && -n ${XDG_RUNTIME_DIR:-} ]]; then
+	export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
+fi
+{{- end }}

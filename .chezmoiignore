@@ -6,7 +6,7 @@ Brewfile
   OS split. Each machine only gets the files for its own OS:
 
     Arch only:   Hyprland, waybar, wl-kbptr, wallpapers, ~/.config/zsh/arch.zsh
-    macOS only:  ~/.zshenv, ~/.zprofile, ~/.config/zsh/macos.zsh, kitty/macos.conf, AeroSpace
+    macOS only:  ~/.zprofile, ~/.config/zsh/macos.zsh, kitty/macos.conf, AeroSpace
     Linux only:  kitty/linux.conf (kitty includes ${KITTY_OS}.conf)
 
   Everything else is shared. To add an OS-specific file, put it under its
@@ -34,9 +34,8 @@ arch-ssh-agent.sh
 {{ end }}
 
 {{ if ne .chezmoi.os "darwin" }}
-# macOS-only (.zshenv and .zprofile load Homebrew; .zprofile also loads the
-# macOS keychain)
-.zshenv
+# macOS-only (.zprofile sets Homebrew options and loads the macOS keychain;
+# .zshenv is shared and templated per OS)
 .zprofile
 .config/aerospace
 .config/aerospace/**

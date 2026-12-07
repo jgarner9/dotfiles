@@ -1,5 +1,3 @@
-eval "$(/opt/homebrew/bin/brew shellenv zsh)"
-
 # install casks into ~/Applications, so most need no admin rights or sudo
 export HOMEBREW_CASK_OPTS="--appdir=~/Applications"
 

@@ -1,8 +1,0 @@
-# Every zsh reads this first (login, interactive and scripts alike), so the
-# Homebrew prefix and personal tools are on PATH everywhere, not only in
-# interactive and login shells. Kept unique for nested shells: brew shellenv
-# prepends to path, fpath and INFOPATH every time it runs.
-typeset -U path PATH fpath FPATH
-typeset -UT INFOPATH infopath
-eval "$(/opt/homebrew/bin/brew shellenv zsh)"
-export PATH="$HOME/.local/bin:$PATH"
