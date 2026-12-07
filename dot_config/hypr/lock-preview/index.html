@@ -1,100 +1,204 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <title>Lock screen preview</title>
-  <style>
-    :root {
-      --background: #101411;
-      --ink: #e1e8df;
-      --muted: #93a096;
-      --sage: #aac29d;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--background);
-      color: var(--ink);
-      font: 400 16px/1 "Noto Sans Mono", monospace;
-    }
-    main {
-      position: relative;
-      min-height: 330px;
-      height: 100vh;
-      height: 100svh;
-    }
-    .status {
-      position: absolute;
-      top: clamp(18px, 4vh, 36px);
-      left: clamp(20px, 4vw, 48px);
-      color: var(--muted);
-      font-size: 13px;
-    }
-    .status span { color: var(--sage); }
-    .center {
-      position: absolute;
-      top: calc(50% + var(--offset));
-      left: 50%;
-      transform: translate(-50%, -50%);
-      white-space: nowrap;
-    }
-    #clock {
-      --offset: -190px;
-      font-size: clamp(62px, 16vw, 96px);
-      font-variant-numeric: tabular-nums;
-    }
-    #date {
-      --offset: -100px;
-      color: var(--muted);
-      font-size: 16px;
-    }
-    .account {
-      --offset: -44px;
-      color: var(--sage);
-      font-size: 15px;
-    }
-    .prompt {
-      --offset: 0px;
-      width: min(288px, calc(100% - 40px));
-      height: 44px;
-      background: #171d18;
-      display: grid;
-      place-items: center;
-      font-size: 15px;
-      color: var(--muted);
-    }
-    @media (max-height: 540px) {
-      #clock { --offset: -118px; font-size: 62px; }
-      #date { --offset: -68px; }
-      .account { --offset: -39px; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>homie — lock + waybar preview</title>
+<style>
+  :root {
+    --bg: #0f1416; --fg: #dee3e6; --muted: #8a9296; --primary: #88d1ec;
+    --secondary: #b3cad4; --tertiary: #c3c3eb; --error: #ffb4ab;
+    --surface: #1b2023; --surface-high: #252b2d; --surface-highest: #303638;
+    --outline-variant: #40484c; --on-primary: #003544;
+    --nf: "IntoneMono Nerd Font", "IntoneMono NF", "JetBrainsMono Nerd Font", monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #070a0b; color: var(--fg); font: 14px/1.4 var(--nf); }
+  nav { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--outline-variant); align-items: center; }
+  nav button { font: inherit; color: var(--secondary); background: var(--surface); border: 1px solid var(--outline-variant);
+    border-radius: 20px; padding: 6px 16px; cursor: pointer; }
+  nav button[aria-selected="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  nav span { margin-left: auto; color: var(--muted); font-size: 12px; }
+  section[hidden] { display: none; }
+
+  /* ── lock screen: a 2560x1440 stage, scaled to fit ── */
+  .viewport { padding: 16px; }
+  .scaler { position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 8px; border: 1px solid var(--outline-variant); }
+  .stage { position: absolute; left: 0; top: 0; width: 2560px; height: 1440px; transform-origin: 0 0; background: var(--bg); overflow: hidden; }
+  .wall { position: absolute; inset: -40px; background: url(../../../Documents/Backgrounds/lotr.jpg) center/cover; filter: blur(16px) brightness(.55); }
+  .stage.asus .wall { background-image: url(../../../Documents/Backgrounds/sauron.png); }
+  /* hyprlock: position is offset from anchor, +y is UP */
+  .w { position: absolute; left: calc(50% + var(--x, 0px)); top: calc(50% - var(--y, 0px)); transform: translate(-50%, -50%); white-space: nowrap; }
+  .pt { font-size: calc(var(--pt) * 1.333px); }
+  .status { position: absolute; left: 48px; top: 36px; color: var(--primary); }
+  .clock { --y: 260px; --pt: 120; color: var(--fg); text-shadow: 0 0 12px #000a; font-variant-numeric: tabular-nums; }
+  .date  { --y: 150px; --pt: 16; color: var(--secondary); text-shadow: 0 0 6px #000a; }
+  .user  { --y: 78px;  --pt: 13; color: var(--primary); }
+  .input { --y: 10px; width: 340px; height: 54px; border-radius: 27px; background: #1b2023d9;
+    border: 2px solid transparent;
+    background-image: linear-gradient(#1b2023f0, #1b2023f0), linear-gradient(45deg, #88d1ec66, #c3c3eb66);
+    background-origin: border-box; background-clip: padding-box, border-box;
+    display: grid; place-items: center; color: #dee3e68c; font-size: 18px; }
+  .btn { --y: -90px; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 29px;
+    border: 2px solid transparent; background-origin: border-box; background-clip: padding-box, border-box; cursor: pointer; }
+  .btn.sleep { --x: -52px; color: var(--primary);
+    background-image: linear-gradient(#1b2023d9, #1b2023d9), linear-gradient(45deg, #88d1ec66, #c3c3eb66); }
+  .btn.power { --x: 52px; color: var(--error);
+    background-image: linear-gradient(#1b2023d9, #1b2023d9), linear-gradient(45deg, #ffb4ab66, #c3c3eb66); }
+  .cap { --y: -142px; --pt: 10; color: var(--muted); }
+  .cap.l { --x: -52px; } .cap.r { --x: 52px; }
+  .pill { --x: 52px; --y: -196px; width: 150px; height: 44px; border-radius: 22px; display: grid; place-items: center; font-size: 15px; color: #ffb4ab; cursor: pointer;
+    border: 2px solid transparent; background-origin: border-box; background-clip: padding-box, border-box;
+    background-image: linear-gradient(#1b2023e6, #1b2023e6), linear-gradient(45deg, #ffb4aba6, #c3c3eba6); opacity: 0; pointer-events: none; }
+  .pill.on { opacity: 1; pointer-events: auto; }
+  .media { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); color: var(--muted); }
+  .note { color: var(--muted); font-size: 12px; margin: 8px 2px 0; }
+  .note label { margin-right: 14px; cursor: pointer; }
+
+  /* ── waybar mock ── */
+  .barwrap { padding: 16px; display: grid; gap: 18px; }
+  .barwrap h3 { margin: 0 0 6px; font-size: 13px; color: var(--secondary); font-weight: 500; }
+  .desk { position: relative; border-radius: 8px; overflow: hidden; height: 110px; border: 1px solid var(--outline-variant);
+    background: url(../../../Documents/Backgrounds/lotr.jpg) center 70%/cover; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 14px; height: 35px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 14px; }
+  .grp { display: flex; align-items: center; }
+  .cap2 { display: flex; align-items: center; margin: 4px 5px; padding: 6px 12px 6px 6px; border-radius: 20px; background: var(--surface); color: var(--secondary); height: 27px; }
+  .m { padding: 0 8px; display: inline-flex; gap: 6px; align-items: center; border-radius: 12px; }
+  .m small { font-size: 14.6px; }
+  .ws { display: flex; gap: 4px; padding: 4px 6px; }
+  .ws b { font-weight: 400; min-width: 32px; padding: 0 6px; border-radius: 16px; color: var(--tertiary); text-align: center; height: 19px; line-height: 19px; }
+  .ws b.on { background: var(--primary); color: var(--on-primary); padding: 0 12px; }
+  .ws b.empty { color: var(--outline-variant); }
+  .ws b.urgent { color: #93000a; }
+  .warn { color: #f9e2af; }
+
+  /* proposed */
+  .new .cap2 { background: #1b2023d9; border: 1px solid #40484ccc; transition: border-color .25s, box-shadow .25s; }
+  .new .cap2:hover { border-color: #88d1ec99; box-shadow: 0 0 8px #88d1ec40; }
+  .new .m { transition: background .2s, color .2s; cursor: pointer; }
+  .new .m:hover { background: var(--surface-highest); color: var(--primary); }
+  .new .ws b { transition: all .3s; cursor: pointer; }
+  .new .ws b:not(.on):hover { background: var(--surface-highest); color: var(--primary); }
+  .new .ws b.urgent { color: var(--error); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { background: #93000a66; } }
+  .tip { position: absolute; bottom: 56px; padding: 6px 10px; border-radius: 10px; background: var(--surface); border: 1px solid #88d1ec66; color: var(--fg); font-size: 12px; display: none; white-space: pre; }
+  .new .m:hover .tip { display: block; }
+  .m { position: relative; }
+  ul { margin: 6px 0 0; padding-left: 18px; color: var(--secondary); font-size: 13px; }
+  li { margin: 3px 0; }
+</style>
 </head>
 <body>
-  <main aria-label="Lock screen preview">
-    <div class="status"><span aria-hidden="true">■</span> session locked</div>
-    <time id="clock" class="center"></time>
-    <div id="date" class="center"></div>
-    <div class="account center">jgarner@homie</div>
-    <div class="prompt center">password</div>
-  </main>
-  <script>
-    const clock = document.getElementById("clock");
-    const date = document.getElementById("date");
-    const formatTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
-    const formatDate = new Intl.DateTimeFormat("en-US", {
-      weekday: "long", month: "long", day: "numeric"
-    });
-    function refresh() {
-      const now = new Date();
-      clock.textContent = formatTime.format(now);
-      clock.dateTime = clock.textContent;
-      date.textContent = formatDate.format(now);
-      setTimeout(refresh, 60000 - now.getTime() % 60000);
-    }
-    refresh();
-  </script>
+<nav>
+  <button data-tab="lock" aria-selected="true">Lock screen (proposed)</button>
+  <button data-tab="bar" aria-selected="false">Waybar (current vs proposed)</button>
+  <span>preview only — nothing here touches the live config</span>
+</nav>
+
+<section id="lock">
+  <div class="viewport">
+    <div class="scaler"><div class="stage" id="stage">
+      <div class="wall"></div>
+      <div class="status pt" style="--pt:13">&#xf033e;&nbsp;&nbsp;locked</div>
+      <div class="w pt clock" id="clock">14:10</div>
+      <div class="w pt date" id="date"></div>
+      <div class="w pt user">&#xf0004;&nbsp;&nbsp;jgarner@homie</div>
+      <div class="w input" id="pw">password</div>
+      <div class="w btn sleep" title="systemctl suspend">&#xf0904;</div>
+      <div class="w btn power" title="systemctl poweroff">&#xf0425;</div>
+      <div class="w pt cap l">sleep</div>
+      <div class="w pt cap r">power</div>
+      <div class="w pill" id="pill">&#xf0425;&nbsp;&nbsp;power off</div>
+      <div class="media pt" style="--pt:12">&#xf0386;&nbsp;&nbsp;Howard Shore — The Black Rider</div>
+    </div></div>
+    <p class="note">
+      Monitor: <label><input type="radio" name="mon" value="lg" checked> LG (lotr.jpg)</label>
+      <label><input type="radio" name="mon" value="asus"> ASUS (sauron.png)</label>
+      State: <label><input type="radio" name="st" value="idle" checked> idle</label>
+      <label><input type="radio" name="st" value="typing"> typing</label>
+      <label><input type="radio" name="st" value="fail"> wrong password</label>
+      <label><input type="radio" name="st" value="caps"> caps lock</label>
+      · Click the power button: the confirm pill appears for 5 s (click power again to cancel). The real lock screen has no slide animation or hover; the pill just appears.
+    </p>
+  </div>
+</section>
+
+<section id="bar" hidden>
+  <div class="barwrap">
+    <div><h3>Current</h3><div class="desk"><div class="bar" id="cur"></div></div></div>
+    <div><h3>Proposed — hover any capsule, module, or workspace</h3><div class="desk new"><div class="bar" id="new"></div></div></div>
+    <div>
+      <h3>What changes in the proposed bar</h3>
+      <ul>
+        <li>1px <code>outline_variant</code> border on every capsule, which glows <code>primary</code> on hover (GTK CSS supports <code>box-shadow</code> and <code>transition</code>).</li>
+        <li>Each module gets its own hover pill, so you can see what you're about to click.</li>
+        <li>Capsules at 85% opacity so the wallpaper shows through a little.</li>
+        <li>Urgent workspace: readable <code>error</code> red plus a pulse (today it's #93000a on near-black, which you can barely see).</li>
+        <li>RAM shows 2 decimals (already applied live).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script>
+  // tabs
+  document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+    document.querySelectorAll("section").forEach(s => s.hidden = s.id !== b.dataset.tab);
+    fit();
+  });
+  // scale 2560x1440 stage to its box
+  const stage = document.getElementById("stage");
+  function fit() { const w = stage.parentElement.clientWidth; stage.style.transform = `scale(${w / 2560})`; }
+  addEventListener("resize", fit); fit();
+  // clock
+  function tick() {
+    const d = new Date();
+    document.getElementById("clock").textContent = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    document.getElementById("date").textContent = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  }
+  tick(); setInterval(tick, 10000);
+  // monitor + input state toggles
+  document.querySelectorAll("input[name=mon]").forEach(r => r.onchange = () => stage.classList.toggle("asus", r.value === "asus" && r.checked));
+  const pw = document.getElementById("pw");
+  const grad = (a, b) => `linear-gradient(#1b2023f0, #1b2023f0), linear-gradient(45deg, ${a}, ${b})`;
+  const states = {
+    idle:   ["password", "#dee3e68c", grad("#88d1ec66", "#c3c3eb66")],
+    typing: ["● ● ● ● ● ●", "#dee3e6", grad("#88d1ec66", "#c3c3eb66")],
+    fail:   ["<i>Authentication failed  (1)</i>", "#dee3e6", grad("#ffb4ab", "#ffb4ab")],
+    caps:   ["password", "#dee3e68c", grad("#f9e2af", "#f9e2af")],
+  };
+  document.querySelectorAll("input[name=st]").forEach(r => r.onchange = () => {
+    const [t, c, bg] = states[r.value]; pw.innerHTML = t; pw.style.color = c; pw.style.backgroundImage = bg;
+  });
+
+  // two-click power: mirrors ~/.config/hypr/lock-power
+  const pill = document.getElementById("pill"); let disarm;
+  document.querySelector(".btn.power").onclick = () => {
+    clearTimeout(disarm);
+    if (pill.classList.toggle("on")) disarm = setTimeout(() => pill.classList.remove("on"), 5000);
+  };
+  pill.onclick = () => { pill.classList.remove("on"); alert("systemctl poweroff (preview — nothing happens)"); };
+
+  // waybar mock
+  const m = (icon, text, tip, cls = "") => `<span class="m ${cls}">${icon}${text ? ` <small>${text}</small>` : ""}${tip ? `<span class="tip">${tip}</span>` : ""}</span>`;
+  const bar = `
+    <div class="grp">
+      <div class="cap2"><span class="m" style="color:var(--primary)">&#xf303;</span></div>
+      <div class="cap2">${m("&#xf02ca;", "1.5T", "/ : 1.5T used of 1.9T (85%)", "warn")}${m("&#xefc5;", "5.12G / 17%", "RAM 5.12G / 30G")}</div>
+      <div class="cap2">${m("&#xf2c9;", "48°C", "Tctl (k10temp)")}${m("&#xf035b;", "7%", "CPU 7%")}</div>
+    </div>
+    <div class="cap2 ws" style="padding:4px 6px">
+      <b class="on">&#xf0baf; &#xf018d;</b><b>&#xf02a0; &#xf269;</b><b class="urgent">&#xf0a75; &#xf066f;</b><b class="empty">&#xf10c;</b><b class="empty">&#xf10c;</b>
+    </div>
+    <div class="grp">
+      <div class="cap2">${m("&#xf028;", "", "Output: 42%")}${m("&#xf130;", "", "Mic: 100%")}</div>
+      <div class="cap2">${m("&#xf0200;", "", "eno1 (Connected)")}${m("&#xf00af;", "", "Bluetooth on")}</div>
+      <div class="cap2" style="padding:6px 10px 6px 16px">${m("&#xf00f0;", new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}) + " | " + new Date().toLocaleDateString("en-US",{month:"long",day:"2-digit",year:"numeric"}), "calendar")}</div>
+      <div class="cap2" style="padding:6px 10px">${m("&#xf03d6;", "", "notifications")}</div>
+    </div>`;
+  document.getElementById("cur").innerHTML = bar;
+  document.getElementById("new").innerHTML = bar;
+</script>
 </body>
 </html>

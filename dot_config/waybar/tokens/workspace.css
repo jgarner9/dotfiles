@@ -3,7 +3,7 @@
 #workspaces {
   margin: 4px 5px;
   padding: 6px 6px;
-  background-color: @surface_container;
+  background-color: alpha(@surface_container, 0.85);
   border-radius: 20px;
 }
 
@@ -43,7 +43,12 @@
 }
 
 #workspaces button.urgent {
-  color: @error_container;
+  color: @error;
+  animation: urgent-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes urgent-pulse {
+  50% { background-color: alpha(@error_container, 0.4); }
 }
 
 #workspaces button label:first-child {
@@ -52,4 +57,14 @@
 
 #workspaces button label:last-child {
   margin-left: 2px;
+}
+
+#submap {
+  margin: 4px 5px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background-color: @primary;
+  color: @on_primary;
+  border: 1px solid @primary;
+  box-shadow: 0 0 8px alpha(@primary, 0.35);
 }

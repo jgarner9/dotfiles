@@ -15,7 +15,7 @@
   },
   "custom/files": {
     "format": "",
-    "on-click": "superfile",
+    "on-click": "kitty -T superfile spf",
     "tooltip": false
   },
   "custom/browser": {

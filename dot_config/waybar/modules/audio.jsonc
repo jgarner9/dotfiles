@@ -12,7 +12,7 @@
         ""
       ]
     },
-    "on-click": "pavucontrol",
+    "on-click": "kitty --class tui.wiremix wiremix",
     "on-click-right": "pactl set-sink-mute @DEFAULT_SINK@ toggle",
     "tooltip-format": "Output: {volume}%"
   },

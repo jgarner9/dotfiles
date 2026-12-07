@@ -1,4 +1,9 @@
 {
+  // Shown only while a Hyprland submap is active (e.g. SUPER+G cursor mode).
+  "hyprland/submap": {
+    "format": "󰍽  {}",
+    "tooltip": false,
+  },
   "hyprland/workspaces": {
     "format": "{icon} {windows}",
     "on-click": "activate",

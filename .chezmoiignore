@@ -5,7 +5,7 @@ Brewfile
 {{- /*
   OS split. Each machine only gets the files for its own OS:
 
-    Arch only:   Hyprland, waybar, wallpapers, ~/.config/zsh/arch.zsh
+    Arch only:   Hyprland, waybar, wl-kbptr, wallpapers, ~/.config/zsh/arch.zsh
     macOS only:  ~/.zshenv, ~/.zprofile, ~/.config/zsh/macos.zsh, kitty/macos.conf, AeroSpace
     Linux only:  kitty/linux.conf (kitty includes ${KITTY_OS}.conf)
 
@@ -28,6 +28,8 @@ Brewfile
 Documents/Backgrounds
 Documents/Backgrounds/**
 .config/zsh/arch.zsh
+.config/wl-kbptr
+.config/wl-kbptr/**
 arch-ssh-agent.sh
 {{ end }}
 

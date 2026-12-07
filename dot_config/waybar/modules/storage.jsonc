@@ -1,6 +1,7 @@
 {
   "disk": {
     "tooltip": true,
+    "on-click": "baobab /",
     "interval": 3600,
     "path": "/",
     "format": "󱙋 <span size='11pt'>{used}</span>",
@@ -11,8 +12,9 @@
   },
   "memory": {
     "tooltip": true,
+    "on-click": "kitty --class tui.btop btop",
     "interval": 15,
-    "format": "  <span size='11pt'>{used}G / {percentage}%</span>",
+    "format": "  <span size='11pt'>{used:.2f}G / {percentage}%</span>",
     "states": {
       "warning": 75,
       "critical": 85,

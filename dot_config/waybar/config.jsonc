@@ -17,7 +17,7 @@
     "./modules/tray-notif.jsonc",
   ],
   "modules-left": ["group/distro-group", "group/storage", "group/system"],
-  "modules-center": ["hyprland/workspaces"],
+  "modules-center": ["hyprland/workspaces", "hyprland/submap"],
   "modules-right": [
     "group/audio",
     "group/connections",

@@ -4,7 +4,7 @@
 #distro-group {
   margin: 4px 5px;
   padding-right: 5px;
-  background-color: @surface_container;
+  background-color: alpha(@surface_container, 0.85);
   border-radius: 20px;
   color: @primary;
 }
@@ -42,7 +42,7 @@
   margin: 4px 5px;
   padding: 6px 6px;
   padding-right: 12px;
-  background-color: @surface_container;
+  background-color: alpha(@surface_container, 0.85);
   border-radius: 20px;
   color: @secondary_fixed_dim;
 }
@@ -70,7 +70,7 @@
 /*======= TRAY =======*/
 #tray-group {
   margin: 4px 5px;
-  background-color: @surface_container;
+  background-color: alpha(@surface_container, 0.85);
   border-radius: 20px;
 }
 
@@ -87,4 +87,67 @@
 #tray > .active,
 #tray > .needs-attention {
   -gtk-icon-effect: none;
+}
+
+/*======= BORDERS + HOVER =======*/
+/* Every capsule: hairline border that glows primary on hover. */
+#distro-group,
+#storage,
+#system,
+#workspaces,
+#audio,
+#connections,
+#clock,
+#tray-group {
+  border: 1px solid alpha(@outline_variant, 0.8);
+  transition: border-color 250ms ease, box-shadow 250ms ease;
+}
+
+#distro-group:hover,
+#storage:hover,
+#system:hover,
+#workspaces:hover,
+#audio:hover,
+#connections:hover,
+#clock:hover,
+#tray-group:hover {
+  border-color: alpha(@primary, 0.6);
+  box-shadow: 0 0 8px alpha(@primary, 0.25);
+}
+
+/* Per-module hover pill, so you can see what a click will hit. */
+#disk,
+#memory,
+#cpu,
+#temperature,
+#pulseaudio,
+#network,
+#bluetooth,
+#custom-terminal,
+#custom-code,
+#custom-files,
+#custom-browser,
+#custom-tray-arrow {
+  border-radius: 12px;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+#disk:hover,
+#memory:hover,
+#cpu:hover,
+#temperature:hover,
+#pulseaudio:hover,
+#network:hover,
+#bluetooth:hover,
+#custom-tray-arrow:hover {
+  background-color: @surface_container_highest;
+  color: @primary;
+}
+
+/* Launchers keep their own colours; only the background lifts. */
+#custom-terminal:hover,
+#custom-code:hover,
+#custom-files:hover,
+#custom-browser:hover {
+  background-color: @surface_container_highest;
 }

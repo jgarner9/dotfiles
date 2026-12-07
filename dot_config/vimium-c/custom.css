@@ -1,0 +1,42 @@
+/* Vimium C custom CSS: palette from ~/.config/waybar/tokens/colors.css so link
+   hints match waybar, hyprlock and wl-kbptr. Paste into Vimium C Options →
+   Advanced → "Custom CSS for Vimium C UI". This file is the source of truth;
+   the add-on keeps its own copy in the Firefox profile.
+   Selectors from front/vimium-c.css (v2.13): .LH hint label, .MC/.MH typed
+   characters, .D dark-mode variants, .HUD the status line, .IH highlight. */
+
+/* hint labels */
+.LH,
+.D > .LH {
+  background: #1b2023 !important;            /* surface_container */
+  border: 1px solid #88d1ec99 !important;    /* primary, 60% */
+  border-radius: 6px !important;
+  box-shadow: 0 2px 6px #00000099 !important;
+  color: #88d1ec !important;                 /* primary */
+  font: bold 12px "IntoneMono Nerd Font", monospace !important;
+  padding: 2px 5px !important;
+}
+
+/* characters already typed */
+.MC,
+.MH {
+  color: #c3c3eb !important;                 /* tertiary */
+}
+
+/* element highlight while a hint is chosen */
+.IH {
+  background: #88d1ec26 !important;
+  border: 1px solid #88d1ec !important;
+}
+
+/* bottom-right status line */
+.HUD,
+.HUD.D {
+  color: #dee3e6 !important;                 /* on_surface */
+}
+.HUD:after,
+.HUD.D:after {
+  background: #1b2023 !important;
+  border: 1px solid #40484c !important;      /* outline_variant */
+  border-radius: 8px 8px 0 0 !important;
+}
