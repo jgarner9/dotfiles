@@ -201,6 +201,7 @@ hl.config({
 		key_press_enables_dpms = false,
 		force_default_wallpaper = 0, -- Set to 0 or 1 to disable the anime mascot wallpapers (hyprpaper handles wallpapers)
 		disable_hyprland_logo = true, -- If true disables the random hyprland logo / anime girl background. :(
+		disable_splash_rendering = true, -- no splash quote at the bottom of the background
 	},
 })
 
@@ -251,6 +252,90 @@ hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mainMod .. " + ALT + T", hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
+
+-- System TUIs: kitty --class tui.<name> opens floating and centred (rule at the bottom).
+-- Waybar's module clicks launch the same classes.
+local function tui(cmd) return hl.dsp.exec_cmd("kitty --class tui." .. cmd .. " " .. cmd) end
+hl.bind(mainMod .. " + CTRL + M", tui("btop"), { description = "System monitor (btop)" })
+hl.bind(mainMod .. " + CTRL + N", tui("nmtui"), { description = "Network (nmtui)" })
+hl.bind(mainMod .. " + CTRL + B", tui("bluetui"), { description = "Bluetooth (bluetui)" })
+hl.bind(mainMod .. " + CTRL + A", tui("wiremix"), { description = "Audio mixer (wiremix)" })
+
+-- Notifications (swaync) and session
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("swaync-client -t -sw"), { description = "Notification panel" })
+hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd("swaync-client -d -sw"), { description = "Toggle do-not-disturb" })
+hl.bind(mainMod .. " + escape", hl.dsp.exec_cmd("loginctl lock-session"), { description = "Lock" })
+hl.bind(mainMod .. " + SHIFT + escape", hl.dsp.exec_cmd("systemctl suspend"), { description = "Suspend" })
+
+-- Cursor mode: drive the pointer from the keyboard. SUPER+G enters; Escape leaves.
+-- Waybar's hyprland/submap module shows when it's on. Unbound keys still reach the app.
+--
+-- Why it's built this way (Hyprland 0.57, keybinds/Manager.cpp): key repeat is
+-- cancelled whenever an input device is removed or a scroll event arrives. Every
+-- wlrctl call creates and destroys a virtual pointer, so wlrctl-driven binds fire once.
+--   * Movement uses Hyprland's own cursor warp (no device), so normal repeat works.
+--   * Scrolling uses wlrctl, repeated by a Lua timer while hl.is_key_down() holds.
+--   * Clicks use wlrctl (needs wlrctl from the AUR); they don't need repeat.
+local function ptr(args) return hl.dsp.exec_cmd("wlrctl pointer " .. args) end
+
+local function nudge(dx, dy)
+	return function()
+		local p = hl.get_cursor_pos()
+		if p then hl.dispatch(hl.dsp.cursor.move({ x = p.x + dx, y = p.y + dy })) end
+	end
+end
+
+local SCROLL_DELAY_MS, SCROLL_EVERY_MS = 250, 40
+local scroll = { key = nil, args = nil }
+local scrollTimer = hl.timer(function()
+	if scroll.key and hl.is_key_down(scroll.key) and hl.get_current_submap() == "cursor" then
+		hl.dispatch(ptr("scroll " .. scroll.args))
+	else
+		scroll.key = nil
+		scrollTimer:set_enabled(false)
+	end
+end, { timeout = SCROLL_EVERY_MS, type = "repeat" })
+scrollTimer:set_enabled(false)
+
+local function scroller(key, args)
+	return function()
+		scroll.key, scroll.args = key, args
+		hl.dispatch(ptr("scroll " .. args))
+		scrollTimer:set_timeout(SCROLL_DELAY_MS) -- first repeat after the delay, then every SCROLL_EVERY_MS
+	end
+end
+
+hl.bind(mainMod .. " + G", hl.dsp.submap("cursor"), { description = "Cursor mode" })
+
+-- Hint clicking (wl-kbptr, OpenCV build; theme in ~/.config/wl-kbptr/config).
+-- Type the label shown on a target; Backspace steps back, Escape cancels.
+hl.bind(mainMod .. " + SHIFT + G", hl.dsp.exec_cmd("wl-kbptr -o modes=floating,click -o mode_floating.source=detect"),
+	{ description = "Hint click (detected elements)" })
+hl.bind(mainMod .. " + CTRL + G", hl.dsp.exec_cmd("wl-kbptr -o modes=tile,bisect"),
+	{ description = "Hint grid (tile, then bisect; g/h/b click)" })
+hl.define_submap("cursor", function()
+	local step, big = 20, 120
+	for key, d in pairs({ h = { -1, 0 }, j = { 0, 1 }, k = { 0, -1 }, l = { 1, 0 } }) do
+		hl.bind(key, nudge(d[1] * step, d[2] * step), { repeating = true })
+		hl.bind("SHIFT + " .. key, nudge(d[1] * big, d[2] * big), { repeating = true })
+	end
+	hl.bind("s", ptr("click left"))
+	hl.bind("return", ptr("click left"))
+	hl.bind("d", ptr("click middle"))
+	hl.bind("f", ptr("click right"))
+	-- wlrctl pointer scroll <vertical> <horizontal>; positive is down / right
+	hl.bind("e", scroller("e", "10 0"))
+	hl.bind("r", scroller("r", "-10 0"))
+	hl.bind("t", scroller("t", "0 -10"))
+	hl.bind("g", scroller("g", "0 10"))
+	-- a: jump with hints (no click), then come back to cursor mode to fine-tune.
+	-- Leave the submap first, or these binds would eat the letters typed into wl-kbptr.
+	hl.bind("a", function()
+		hl.dispatch(hl.dsp.submap("reset"))
+		hl.dispatch(hl.dsp.exec_cmd([[wl-kbptr -o modes=floating -o mode_floating.source=detect; hyprctl dispatch 'hl.dsp.submap("cursor")']]))
+	end)
+	hl.bind("escape", hl.dsp.submap("reset"))
+end)
 
 -- Move focus with mainMod + vim arrow keys
 hl.bind(mainMod .. " + H", hl.dsp.focus({ direction = "left" }))
@@ -327,3 +412,12 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true 
 --     match = { class = "^(kitty)$", title = "^(kitty)$" },
 --     float = true,
 -- })
+
+-- System TUIs launched with kitty --class tui.<name> (keybinds + waybar clicks)
+hl.window_rule({
+    name   = "float-system-tuis",
+    match  = { class = "^tui\\..*$" },
+    float  = true,
+    size   = "1200 750",
+    center = true,
+})
