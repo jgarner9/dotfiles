@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Two-click power off for hyprlock.
+#   lock-power arm      power button: show the confirm pill (click again to cancel)
+#   lock-power confirm  confirm pill: power off, only while armed
+#   lock-power image    hyprlock image reload_cmd: prints the pill or blank PNG path
+# State: one file in $XDG_RUNTIME_DIR holding the disarm deadline in epoch ms.
+# hyprlock redraws the image on SIGUSR2, so arm sends one now and one at expiry.
+set -u
+
+WINDOW_MS=5000
+assets="$HOME/.config/hypr/lock-assets"
+state="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hyprlock-power-armed"
+
+now_ms() { date +%s%3N; }
+
+armed() {
+	local deadline
+	[[ -f $state ]] && read -r deadline <"$state" && (($(now_ms) < deadline))
+}
+
+redraw() { pkill -USR2 -x hyprlock; }
+
+case "${1:-}" in
+arm)
+	if armed; then
+		rm -f "$state"
+	else
+		echo $(($(now_ms) + WINDOW_MS)) >"$state"
+		# Hide the pill when the window closes. setsid: hyprlock must not wait on it.
+		setsid -f sh -c "sleep $((WINDOW_MS / 1000)).1; pkill -USR2 -x hyprlock" >/dev/null 2>&1
+	fi
+	redraw
+	;;
+confirm)
+	if armed; then
+		rm -f "$state"
+		systemctl poweroff
+	fi
+	;;
+image)
+	if armed; then echo "$assets/power-confirm.png"; else
+		rm -f "$state"
+		echo "$assets/blank.png"
+	fi
+	;;
+*)
+	echo "usage: lock-power arm|confirm|image" >&2
+	exit 2
+	;;
+esac
