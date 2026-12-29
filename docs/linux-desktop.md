@@ -198,16 +198,17 @@ changes.
 
 ## Sound server
 
-`pkglist.txt` lists `pulseaudio`, but the volume keys use `wpctl` and the mixer
-is `wiremix`, and both are PipeWire tools. `wireplumber`, which has `wpctl`, is
-in no list yet. PulseAudio conflicts with `pipewire-pulse`[^pulse], so check
-which one this machine runs before changing either.
+Sound runs on PipeWire: the volume keys use `wpctl` and the mixer is `wiremix`,
+both PipeWire tools. `pkglist.txt` lists `pipewire-pulse`, which lets
+PulseAudio apps play through PipeWire and pulls in the rest as dependencies.
+Don't list `pulseaudio`: the two conflict[^pulse], so installing it removes
+`pipewire-pulse`.
 
 [^lua]: Hyprland wiki, "Start Here", <https://wiki.hypr.land/Configuring/Start>.
 [^archwiki]: ArchWiki, "Hyprland", Configuration, <https://wiki.archlinux.org/title/Hyprland>.
 [^matugen]: matugen, <https://github.com/InioX/matugen>.
 [^kbptr]: wl-kbptr, <https://github.com/moverest/wl-kbptr>.
-[^pulse]: Arch Linux, "pulseaudio", <https://archlinux.org/packages/extra/x86_64/pulseaudio/>.
+[^pulse]: Arch Linux, "pipewire-pulse", <https://archlinux.org/packages/extra/x86_64/pipewire-pulse/>.
 
 ## Sources
 
@@ -216,4 +217,4 @@ which one this machine runs before changing either.
 - ArchWiki, Hyprland: <https://wiki.archlinux.org/title/Hyprland>
 - matugen: <https://github.com/InioX/matugen>
 - wl-kbptr: <https://github.com/moverest/wl-kbptr>
-- Arch package, pulseaudio: <https://archlinux.org/packages/extra/x86_64/pulseaudio/>
+- Arch package, pipewire-pulse: <https://archlinux.org/packages/extra/x86_64/pipewire-pulse/>

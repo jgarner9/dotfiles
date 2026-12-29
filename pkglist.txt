@@ -102,7 +102,7 @@ virt-install
 firefox
 bitwarden
 pavucontrol
-pulseaudio
+pipewire-pulse # not pulseaudio, which conflicts and would replace it
 brightnessctl
 
 # fonts
