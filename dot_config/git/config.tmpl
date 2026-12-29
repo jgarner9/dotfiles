@@ -1,0 +1,29 @@
+# Git's per-user config, shared by every machine. Lives at the XDG path
+# (~/.config/git/config) so macOS and Linux use the same file. The email comes
+# from `gitEmail` in chezmoi data (docs/git-and-ssh.md).
+[init]
+	# Matches GitHub's default, so a new repo's first push needs no rename.
+	defaultBranch = main
+[user]
+	name = jgarner9
+	email = {{ get . "gitEmail" | default "63689065+jgarner9@users.noreply.github.com" }}
+	signingkey = ~/.ssh/id_ed25519_git.pub
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	# Trust list for checking signatures locally (git log --show-signature,
+	# git tag -v). GitHub checks against the keys on the account instead.
+	allowedSignersFile = ~/.config/git/allowed_signers
+[commit]
+	gpgsign = true
+[tag]
+	# Signed for the same reason as commits: so tags can be verified as yours.
+	gpgsign = true
+[pull]
+	rebase = true
+# The dotfiles repo is public, so every clone of it scans commits for secrets
+# before they are made (.githooks/pre-commit in that repo).
+[includeIf "hasconfig:remote.*.url:git@github.com:jgarner9/dotfiles*"]
+	path = dotfiles-repo
+[includeIf "hasconfig:remote.*.url:https://github.com/jgarner9/dotfiles*"]
+	path = dotfiles-repo

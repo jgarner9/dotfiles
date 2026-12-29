@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stops a commit that contains a secret or a private detail. The rules are in
+# .gitleaks.toml. Turned on by ~/.config/git/config (docs/git-and-ssh.md).
+if ! command -v gitleaks >/dev/null; then
+	echo "pre-commit: gitleaks isn't installed, so this commit can't be scanned. Install it (it's in the package lists), then commit again." >&2
+	exit 1
+fi
+exec gitleaks git --pre-commit --staged --redact --verbose --no-banner .

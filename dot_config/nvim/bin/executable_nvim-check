@@ -1,0 +1,56 @@
+#!/bin/sh
+# nvim-check: run :checkhealth against the real config and print every section
+# that has an ERROR or a WARNING.
+#
+# Usage: nvim-check [topic ...]      no topic: run every health check
+# Exit 0: no ERROR in the report, and the config loaded without an error.
+# Exit 1: a health check reported an ERROR, or the config failed to load.
+# Exit 2: the check itself could not run.
+
+fail() {
+    printf 'nvim-check: %s\n' "$*" >&2
+    exit 2
+}
+
+command -v nvim >/dev/null 2>&1 || fail 'nvim is not on PATH'
+
+report=$(mktemp "${TMPDIR:-/tmp}/nvim-check.XXXXXX") || fail 'cannot create a temporary file'
+trap 'rm -f "$report"' EXIT
+
+# Topics and the report path travel in the environment, never in an Ex command.
+# After the report comes a line "ERRMSG=". The lines after it hold the error
+# Neovim hit while loading the config; there are none when the config loaded.
+status=0
+NVIM_CHECK_TOPICS="$*" NVIM_CHECK_REPORT="$report" \
+    nvim --headless \
+        -c 'lua vim.cmd.checkhealth(vim.split(vim.env.NVIM_CHECK_TOPICS or "", "%s+", { trimempty = true }))' \
+        -c 'lua vim.fn.writefile(vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.env.NVIM_CHECK_REPORT)' \
+        -c 'lua local e = vim.trim(vim.api.nvim_exec2("echo v:errmsg", { output = true }).output); vim.fn.writefile(vim.list_extend({ "ERRMSG=" }, vim.split(e, "\n", { trimempty = true })), vim.env.NVIM_CHECK_REPORT, "a")' \
+        -c 'qa!' < /dev/null 1>&2 || status=$?
+
+[ -s "$report" ] || fail "nvim produced no report (exit status $status)"
+
+# A section is everything between two lines of '=' signs. Items are lines that
+# start with '-' followed by a sign glyph and the words ERROR or WARNING; only
+# the ASCII word is matched, so BSD awk needs no UTF-8 regex support.
+LC_ALL=C awk '
+    function flush() {
+        if (keep && n) for (i = 1; i <= n; i++) print buf[i]
+        n = 0
+        keep = 0
+    }
+    /^ERRMSG=/ { inerr = 1; next }
+    inerr { errtext = (errtext == "" ? "" : errtext "\n") $0; next }
+    /^=+$/ { flush() }
+    {
+        buf[++n] = $0
+        if ($0 ~ /^- *[^A-Za-z]*ERROR/) { keep = 1; errors++ }
+        else if ($0 ~ /^- *[^A-Za-z]*WARNING/) { keep = 1; warnings++ }
+    }
+    END {
+        flush()
+        if (errtext != "") print errtext
+        printf "nvim-check: %d errors, %d warnings\n", errors, warnings
+        exit (errors > 0 || errtext != "") ? 1 : 0
+    }
+' "$report"

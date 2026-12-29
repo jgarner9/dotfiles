@@ -1,0 +1,10 @@
+# AUR packages for every Arch machine, one name per line. `#` starts a
+# comment; blank lines are ignored. chezmoi runs `yay -S --needed` with the
+# missing names whenever this file changes (run_onchange_after_arch-packages.sh.tmpl).
+# yay itself is bootstrapped by hand. docs/packages.md has the
+# recipe to remove what isn't listed.
+
+1password-cli
+playit-bin
+superhtml
+whoogle-git

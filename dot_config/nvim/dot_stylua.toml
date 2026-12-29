@@ -1,0 +1,9 @@
+# stylua settings for this config: conform runs stylua on save, and stylua
+# finds this file by searching up from the file being formatted. The
+# defaults would indent with tabs and prefer double quotes; this config uses
+# two spaces and single quotes. https://github.com/JohnnyMorganz/StyLua#options
+column_width = 120
+indent_type = "Spaces"
+indent_width = 2
+quote_style = "AutoPreferSingle"
+call_parentheses = "Always"

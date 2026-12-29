@@ -1,0 +1,5 @@
+# AUR packages for desktop machines only (archRole = "desktop"), on top of
+# aurlist.txt. Same format and rules as aurlist.txt.
+
+wlrctl # Hyprland's cursor mode
+wl-kbptr # keyboard hint clicking

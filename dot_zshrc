@@ -1,0 +1,108 @@
+# keep PATH entries unique: nested shells re-run the PATH lines below, and
+# without this each one adds another copy (both names: -U on the array alone
+# doesn't cover assignments to the PATH string)
+typeset -U path PATH
+
+# history
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt SHARE_HISTORY HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS
+
+# MR JASON'S SUPER AWESOME ALIASES
+# (OS-specific ones live in ~/.config/zsh/arch.zsh and macos.zsh)
+# alias test = "diggity bah"
+
+# add autocompletion
+zstyle ':completion:*' menu select
+zstyle ':completion:*' rehash true
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+
+# only do the full (slow) compinit scan if the dump is older than 24h.
+# The (#qN.mh+24) glob flag needs extendedglob, which stays off for the rest
+# of the shell (it makes zsh treat bare git revisions like HEAD^ as globs), so
+# it is enabled only inside this test. Without extendedglob the test expands
+# to the literal pattern, which is never empty, and every shell runs the scan.
+_completion_dump_is_old() {
+	setopt localoptions extendedglob
+	[[ -n ${ZDOTDIR:-$HOME}/.zcompdump(#qN.mh+24) ]]
+}
+autoload -Uz compinit
+if _completion_dump_is_old; then
+	compinit
+	# a full compinit leaves an unchanged dump untouched, so without this the
+	# dump stays "old" and every later shell repeats the slow scan
+	touch "${ZDOTDIR:-$HOME}/.zcompdump"
+else
+	compinit -C
+fi
+
+autoload -U colors && colors
+
+# search history by what's already typed instead of plain scrolling
+bindkey '^[[A' history-beginning-search-backward
+bindkey '^[[B' history-beginning-search-forward
+
+# personal tools (dotfiles dot_local/bin)
+export PATH="$HOME/.local/bin:$PATH"
+
+# Go: `go install` puts binaries in $GOPATH/bin
+export GOPATH="$HOME/go"
+export PATH="$GOPATH/bin:$PATH"
+
+# pyenv, only where it is installed
+export PYENV_ROOT="$HOME/.pyenv"
+[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
+command -v pyenv >/dev/null && eval "$(pyenv init - zsh)"
+
+# Claude Code through headroom, where headroom is installed
+command -v headroom >/dev/null && alias dev="headroom wrap claude"
+
+# nvim is the editor; kitty picks this up instead of naming one
+export EDITOR="nvim"
+export VISUAL="nvim"
+
+# dotfiles don't auto-sync; run `chezmoi update` by hand to pull and apply
+
+if command -v zoxide >/dev/null; then
+	eval "$(zoxide init --cmd cd zsh)"
+fi
+
+# prompt: Starship locally, simple branch-aware prompt over SSH (see docs/shell.md);
+# after PATH so starship is found, before OS config so plugins load after it
+[[ -f $HOME/.config/zsh/prompt.zsh ]] && source "$HOME/.config/zsh/prompt.zsh"
+
+# OS-specific config last, so it can override anything above (and so the
+# Arch file's syntax-highlighting plugin loads after everything else)
+case $OSTYPE in
+	darwin*) _os_zshrc="$HOME/.config/zsh/macos.zsh" ;;
+	linux*) _os_zshrc="$HOME/.config/zsh/arch.zsh" ;;
+esac
+[[ -n ${_os_zshrc:-} && -f $_os_zshrc ]] && source "$_os_zshrc"
+unset _os_zshrc
+
+# machine-local overrides, not tracked by chezmoi
+if [[ -f $HOME/.zshrc.local ]]; then
+	source "$HOME/.zshrc.local"
+fi
+
+# Look for missing tools in the background, so the prompt never waits for it.
+# zle calls the handler when the answer arrives, even if something is already
+# typed. After ~/.zshrc.local, which may set DOTFILES_TOOLS_SKIP.
+if [[ -t 0 && -t 1 && -x $HOME/.local/bin/dotfiles-tools ]]; then
+	_dotfiles_tools_notice() {
+		local fd=$1 missing=''
+		zle -F $fd
+		IFS= read -r -u $fd missing
+		exec {fd}<&-
+		if [[ -n $missing ]]; then
+			zle -I
+			print -r -- "Not installed: $missing. Run dotfiles-tools to install."
+		fi
+		return 0
+	}
+	exec {_dotfiles_tools_fd}< <(DOTFILES_TOOLS_SKIP="${DOTFILES_TOOLS_SKIP:-}" "$HOME/.local/bin/dotfiles-tools" missing 2>/dev/null)
+	zle -F $_dotfiles_tools_fd _dotfiles_tools_notice
+	unset _dotfiles_tools_fd
+fi

@@ -1,0 +1,163 @@
+#!/bin/sh
+# nvim-startup: start Neovim five times with this config and no file, then
+# report the time to the end of startup and the slowest startup log entries.
+#
+# Usage: nvim-startup              start Neovim five times on the terminal
+#        nvim-startup --headless   start Neovim five times without a screen
+#        nvim-startup -h | --help  print the usage
+# Exit 0: five runs were measured and the report was printed.
+# Exit 1: a run did not finish starting; its log directory is kept. With a
+#         screen this includes a run whose Embedded process wrote no section.
+# Exit 2: the tool itself could not run.
+
+fail() {
+    printf 'nvim-startup: %s\n' "$*" >&2
+    exit 2
+}
+
+usage() {
+    printf 'Usage: nvim-startup              start Neovim five times on the terminal\n'
+    printf '       nvim-startup --headless   start Neovim five times without a screen\n'
+    printf '       nvim-startup -h | --help  print the usage\n'
+}
+
+headless=0
+for arg in "$@"
+do
+    case $arg in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --headless) headless=1 ;;
+        *)
+            printf 'nvim-startup: unknown argument: %s\n' "$arg" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+
+# Opening /dev/tty proves that there is a terminal to draw on. test -r would
+# only look at the permissions of the device file.
+if [ "$headless" = 0 ]
+then
+    if ! ( : < /dev/tty ) 2>/dev/null || ! ( : >> /dev/tty ) 2>/dev/null
+    then
+        fail 'no terminal for a screen. Run it in a terminal, or pass --headless.'
+    fi
+fi
+
+command -v nvim >/dev/null 2>&1 || fail 'nvim is not on PATH'
+
+version=$(nvim --version 2>/dev/null | LC_ALL=C awk 'NR == 1 { print; exit }')
+[ -n "$version" ] || fail 'nvim --version printed nothing'
+
+# Neovim appends to a startup log that exists, so every run gets its own new
+# file in a directory of its own.
+logs=$(mktemp -d "${TMPDIR:-/tmp}/nvim-startup.XXXXXX") ||
+    fail 'cannot create a temporary directory'
+trap 'rm -rf "$logs"' EXIT
+
+for run in 1 2 3 4 5
+do
+    log="$logs/run$run.log"
+    : > "$log"
+    if [ "$headless" = 1 ]
+    then
+        nvim --headless --startuptime "$log" "+qa!" < /dev/null > /dev/null 2>&1
+    else
+        # Neovim quits on the timer that follows its first screen update. Its
+        # terminal is /dev/tty, not the standard streams, so the report can
+        # still be redirected or piped.
+        nvim --startuptime "$log" \
+            --cmd 'autocmd UIEnter * ++once call timer_start(0, {-> execute("qa!")})' \
+            < /dev/tty > /dev/tty 2>&1
+    fi
+
+    # With a screen, one log holds two sections, and each starts with a header
+    # line "--- Startup times for process: ...". The first is a short section
+    # for the process that owns the terminal screen. The second, "process:
+    # Embedded", loads the config and draws the first screen, so only that
+    # last section is measured. Without a screen the only section is the last.
+    section="$logs/section$run.log"
+    LC_ALL=C awk '
+        /^--- Startup times for process:/ { count = 0; next }
+        { line[++count] = $0 }
+        END { for (i = 1; i <= count; i++) print line[i] }
+    ' "$log" > "$section"
+
+    # The total is the first number of the last line of that section that
+    # marks the end of startup.
+    total=$(LC_ALL=C awk '
+        /--- NVIM STARTED ---/ { total = $1 }
+        END { print total }
+    ' "$section")
+
+    # With a screen, the last header must name the Embedded process. If that
+    # process dies before it writes its section, the last section is the screen
+    # process's, which also ends with a marker, after about 3 ms. Reported as
+    # the total, that would be a wrong number with exit 0, so the run counts as
+    # unfinished. Without a screen the only section is the Primary one and
+    # there is nothing to check.
+    header=$(LC_ALL=C awk '
+        /^--- Startup times for process:/ { header = $0 }
+        END { print header }
+    ' "$log")
+    case $header in
+        *'process: Embedded'*) embedded=1 ;;
+        *) embedded=0 ;;
+    esac
+    if [ -z "$total" ] || { [ "$headless" = 0 ] && [ "$embedded" = 0 ]; }
+    then
+        printf 'nvim-startup: a run did not finish starting; its log is %s\n' "$log" >&2
+        trap - EXIT
+        exit 1
+    fi
+    printf '%s\t%s\n' "$total" "$section" >> "$logs/totals"
+done
+
+# The median run is the third of the five totals in ascending order. The file
+# named with each total is the last section of that run's log.
+LC_ALL=C sort -n "$logs/totals" > "$logs/ordered"
+median_section=$(LC_ALL=C awk -F '\t' 'NR == 3 { print $2; exit }' "$logs/ordered")
+
+if [ "$headless" = 1 ]
+then
+    label='5 runs without a screen (--headless)'
+else
+    label='5 runs with a terminal screen'
+fi
+
+printf '%s, %s\n' "$version" "$label"
+
+LC_ALL=C awk '
+    NR == 1 { min = $1 }
+    NR == 3 { median = $1 }
+    NR == 5 { max = $1 }
+    END {
+        printf "time to the end of startup: median %.1f ms (min %.1f, max %.1f)\n", \
+            median, min, max
+    }
+' "$logs/ordered"
+
+printf 'ten slowest entries of the median run, by their own time:\n'
+
+# An entry line is "clock self+sourced self: name" (a sourced script) or
+# "clock elapsed: name" (anything else), so the own time is the last number
+# before the colon. Lines without a leading number are skipped, and so is the
+# line that marks the end of startup.
+LC_ALL=C awk '
+    /^[0-9]+\.[0-9]+( +[0-9]+\.[0-9]+)*: / {
+        if (index($0, "--- NVIM STARTED ---")) next
+        times = $0
+        sub(/:.*/, "", times)
+        count = split(times, nums, " ")
+        name = $0
+        sub(/^[^:]*: */, "", name)
+        gsub(/^[ \t]+|[ \t]+$/, "", name)
+        print nums[count] "\t" name
+    }
+' "$median_section" | LC_ALL=C sort -rn | LC_ALL=C awk -F '\t' '
+    NR <= 10 { printf "    %.1f ms  %s\n", $1, $2 }
+'

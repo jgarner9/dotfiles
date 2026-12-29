@@ -1,0 +1,19 @@
+{
+  "$schema": "https://www.schemastore.org/claude-code-keybindings.json",
+  "$docs": "https://code.claude.com/docs/en/keybindings",
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+x n": "command:clear",
+        "ctrl+x l": "command:resume",
+        "ctrl+x m": "chat:modelPicker",
+        "ctrl+x u": "command:rewind",
+        "ctrl+x e": "chat:externalEditor",
+        "ctrl+x c": "command:compact",
+        "ctrl+x t": "command:theme",
+        "ctrl+x s": "command:status"
+      }
+    }
+  ]
+}

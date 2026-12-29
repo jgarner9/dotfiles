@@ -1,0 +1,109 @@
+# Arch packages for every Arch machine, one name per line. `#` starts a
+# comment; blank lines are ignored. chezmoi runs `pacman -S --needed` with the
+# missing names whenever this file changes (run_onchange_after_arch-packages.sh.tmpl).
+# It only installs; docs/packages.md has the recipe to remove
+# what isn't listed. Desktop-only packages are in pkglist-desktop.txt, and
+# AUR packages in aurlist.txt and aurlist-desktop.txt.
+#
+# Deliberately not listed, left to the installer: base linux linux-firmware
+# amd-ucode efibootmgr sof-firmware kernel-modules-hook e2fsprogs bash.
+# archiso is a one-off. yay is bootstrapped by hand.
+
+# system
+base-devel
+sudo
+openssh
+man-db
+man-pages
+texinfo
+tldr
+ufw
+tailscale
+cups
+restic
+net-tools
+bind
+tcpdump
+wget
+dnsmasq
+
+# shell and terminal
+zsh
+bat
+fzf
+zoxide
+starship
+zsh-autosuggestions # sourced by ~/.config/zsh/arch.zsh
+zsh-syntax-highlighting # sourced by ~/.config/zsh/arch.zsh
+tmux
+zellij
+kitty
+figlet
+toilet
+bpytop
+superfile
+croc
+jq
+
+# search and code tools
+gitleaks # scans commits to this repo for secrets
+ripgrep # needed by Neovim: Mason doesn't ship it
+fd # needed by Neovim: Mason doesn't ship it
+shellcheck
+shfmt
+prettier
+
+# dev
+chezmoi
+git
+github-cli
+glab
+go
+gopls # Claude Code's Go plugin
+nodejs
+npm
+pnpm
+corepack
+ruby
+ruby-erb
+python
+uv
+rust # Rust toolchain (rustc, cargo)
+luarocks
+neovim
+helix
+clang
+cmake
+gdb
+valgrind
+tree-sitter-cli
+unzip # needed by Mason to unpack tools
+jre25-openjdk-headless
+opencode
+
+# language servers
+bash-language-server
+vscode-css-languageserver
+vscode-html-languageserver
+vscode-json-languageserver
+
+# network
+mosh
+
+# containers and VMs
+docker
+docker-buildx
+docker-compose
+libvirt
+qemu-base
+virt-install
+
+# apps
+firefox
+bitwarden
+pavucontrol
+pulseaudio
+brightnessctl
+
+# fonts
+ttf-intone-nerd

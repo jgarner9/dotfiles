@@ -1,0 +1,148 @@
+# Two-line prompt: Bud and the facts on top, only the arrow by the cursor.
+#   ╭─ face ─ directory ─ branch git-status ───────── language ─ timing ─╮
+#   ╰─❯
+# Colors match kitty's matrix.conf. Icons need a Nerd Font and are written as
+# \u escapes, so an editor without one can't mangle them. docs/shell.md has
+# the key.
+palette = 'matrix'
+add_newline = true
+command_timeout = 500
+scan_timeout = 30
+format = """
+[╭─ ](line)$username$hostname\
+${env_var.BUD_FACE_OK}${env_var.BUD_FACE_SLOW}${env_var.BUD_FACE_FAIL}\
+$directory$git_branch$git_status$git_state\
+$fill\
+$golang$rust$nodejs$python$nix_shell$container$direnv\
+$cmd_duration$status$jobs$battery\
+[─╮](line)$line_break\
+[╰─](line)$character"""
+
+[palettes.matrix]
+green = '#2eff6a'
+cyan = '#00efff'
+teal = '#24f6d9'
+blue = '#30b3ff'
+purple = '#c770ff'
+yellow = '#e6ff57'
+orange = '#ffa83d'
+red = '#ff4b4b'
+muted = '#8ca391'
+line = '#2f5a38'
+
+[fill]
+symbol = '─'
+style = 'line'
+
+[character]
+success_symbol = '[❯](bold green)'
+error_symbol = '[❯](bold red)'
+vimcmd_symbol = '[❮](bold yellow)'
+format = '$symbol '
+
+# --- Left side: each part ends in a space, and starts with a dash unless it
+# comes first ---
+
+[username]
+format = '[$user ]($style)'
+style_user = 'muted'
+style_root = 'bold red'
+show_always = false
+
+[hostname]
+ssh_only = true
+format = '[@$hostname ]($style)'
+style = 'muted'
+
+# Bud. A variable's color is fixed, so prompt.zsh sets exactly one of these
+# three, and each brings its own color.
+[env_var.BUD_FACE_OK]
+format = '[$env_value](bold green) '
+
+[env_var.BUD_FACE_SLOW]
+format = '[$env_value](bold yellow) '
+
+[env_var.BUD_FACE_FAIL]
+format = '[$env_value](bold red) '
+
+[directory]
+format = "[─ ](line)[\uf07c  $path$read_only](bold cyan) "
+read_only = " \uf023"
+truncate_to_repo = false
+truncation_length = 3
+truncation_symbol = '…/'
+
+[git_branch]
+symbol = "\ue0a0 "
+format = '[─ ](line)[$symbol$branch](purple) '
+truncation_length = 28
+
+[git_status]
+format = '([$conflicted](bold red)[$staged](green)[$modified](orange)[$renamed](blue)[$deleted](red)[$untracked](yellow)[$stashed](purple)[$ahead_behind](cyan))'
+conflicted = "\uf071 ${count} "
+staged = "\uf457 ${count} "
+modified = "\uf459 ${count} "
+renamed = "\uf45a ${count} "
+deleted = "\uf458 ${count} "
+untracked = "\uf420 ${count} "
+stashed = "\uf187 ${count} "
+ahead = "\uf062 ${count} "
+behind = "\uf063 ${count} "
+diverged = "\uf062 ${ahead_count} \uf063 ${behind_count} "
+
+[git_state]
+format = '[$state( $progress_current/$progress_total)](bold red) '
+
+# --- Right side: each part starts with a space and ends with a dash ---
+
+[golang]
+symbol = "\U000f07d3 "
+version_format = '${major}.${minor}'
+format = ' [$symbol$version](teal) [─](line)'
+
+[rust]
+symbol = "\ue7a8 "
+version_format = '${major}.${minor}'
+format = ' [$symbol$version](teal) [─](line)'
+
+[nodejs]
+symbol = "\ue718 "
+version_format = '${major}.${minor}'
+format = ' [$symbol$version](teal) [─](line)'
+
+[python]
+symbol = "\ue73c "
+version_format = '${major}.${minor}'
+format = ' [${symbol}${version}( $virtualenv)](teal) [─](line)'
+
+[nix_shell]
+symbol = "\uf313 "
+format = ' [$symbol$state( $name)](blue) [─](line)'
+
+[container]
+symbol = "\uf4b7 "
+format = ' [$symbol$name](blue) [─](line)'
+
+[direnv]
+disabled = false
+symbol = 'direnv '
+format = ' [$symbol$loaded/$allowed](muted) [─](line)'
+
+[cmd_duration]
+min_time = 2000
+format = " [\uf017 $duration](yellow) [─](line)"
+
+[status]
+disabled = false
+format = " [\uf00d $status](bold red) [─](line)"
+
+[jobs]
+symbol = "\uf013 "
+number_threshold = 1
+format = ' [$symbol$number](blue) [─](line)'
+
+[battery]
+format = " [\uf244 $percentage](bold red) [─](line)"
+[[battery.display]]
+threshold = 20
+style = 'bold red'

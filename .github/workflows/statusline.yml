@@ -1,0 +1,26 @@
+name: Status line
+
+on:
+  pull_request:
+    paths:
+      - claude-statusline/**
+      - .github/workflows/statusline.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: claude-statusline
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false # no dependencies to cache
+      - run: go vet ./...
+      - run: go test ./...

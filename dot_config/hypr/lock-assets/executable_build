@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Render the hyprlock asset PNGs from their SVG sources. Needs rsvg-convert (librsvg) and magick.
+set -euo pipefail
+cd "$(dirname "$0")"
+rsvg-convert power-confirm.svg -o power-confirm.png
+magick -size 300x88 xc:none PNG32:blank.png   # same size as the pill, fully transparent (the "hidden" state)

@@ -1,0 +1,3 @@
+{{- $noreply := "63689065+jgarner9@users.noreply.github.com" -}}
+# Keys git trusts when verifying commit and tag signatures. Update when the signing key changes.
+{{ with get . "gitEmail" }}{{ . }},{{ end }}{{ $noreply }} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4oxwWlMRj+fI6y+DFnVbeIrbkCXZy3RPWlpPt0lHIX

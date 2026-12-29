@@ -1,0 +1,35 @@
+{{ if eq .chezmoi.os "darwin" -}}
+{{- $claude := lookPath "claude" -}}
+{{- $local := joinPath .chezmoi.homeDir ".local/bin/claude" -}}
+{{- if and (not $claude) (stat $local) }}{{ $claude = $local }}{{ end -}}
+#!/bin/bash
+# Registers MCP servers with Claude Code for every project (user scope). They
+# are stored in ~/.claude.json, which Claude Code also keeps its own state in,
+# so its command writes there instead of chezmoi (docs/adr/0010).
+# chezmoi reruns this only when its rendered contents change: a version or a
+# flag below, or where Claude Code is ({{ $claude | default "not installed" }}).
+set -euo pipefail
+
+claude={{ $claude | quote }}
+if [[ -z $claude ]]; then
+	echo "claude-mcp: Claude Code isn't installed, so no MCP servers were added. Run dotfiles-tools, then chezmoi apply again." >&2
+	exit 0
+fi
+
+# The project config in the current directory must not matter here.
+cd "$HOME"
+
+# add NAME [-e KEY=value]... -- COMMAND...   replaces an entry of that name
+add() {
+	"$claude" mcp remove --scope user "$1" >/dev/null 2>&1 || true
+	"$claude" mcp add --scope user "$@"
+}
+
+# Records performance traces in Chrome. To upgrade, change the version.
+#   --isolated             a fresh profile each time, so no warm cache or logins
+#   --no-usage-statistics  no usage data to Google
+#   --no-performance-crux  no traced URLs to Google's CrUX API
+add chrome-devtools -e CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS=1 -- \
+	npx -y chrome-devtools-mcp@1.17.0 \
+	--isolated --no-usage-statistics --no-performance-crux
+{{ end -}}

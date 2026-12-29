@@ -1,0 +1,28 @@
+# Arch packages for desktop machines only (archRole = "desktop"), on top of
+# pkglist.txt. Same format and rules as pkglist.txt.
+
+# Hyprland
+hyprland
+hypridle
+hyprlock
+hyprpaper
+waybar
+wofi
+ly
+
+# used by the Hyprland keybindings and waybar
+swaync # notifications
+playerctl # media keys
+wiremix # audio mixer TUI
+bluetui # Bluetooth TUI
+btop # system monitor TUI
+networkmanager # nmtui
+baobab # disk usage, from waybar
+
+# only to regenerate the palette and the lock screen images
+matugen
+librsvg
+imagemagick
+
+# fonts
+ttf-jetbrains-mono-nerd # kitty's font_family

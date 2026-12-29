@@ -1,0 +1,9 @@
+[[clients]]
+hostname = "homie.local"
+{{- with get . "lanMouseIP" }}
+ips = [{{ . | quote }}]
+{{- end }}
+position = "top"
+activate_on_startup = true
+
+[authorized_fingerprints]

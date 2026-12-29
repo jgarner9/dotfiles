@@ -1,0 +1,89 @@
+{{- $arch := false }}
+{{- if eq .chezmoi.os "linux" }}
+{{-   if or (eq .chezmoi.osRelease.id "arch") (contains "arch" (get .chezmoi.osRelease "idLike" | toString)) }}
+{{-     $arch = true }}
+{{-   end }}
+{{- end }}
+{{- if $arch -}}
+#!/bin/bash
+# Installs what pkglist.txt and aurlist.txt list, plus pkglist-desktop.txt and
+# aurlist-desktop.txt for the desktop role. ~/.local/bin/dotfiles-tools picks
+# the same lists, so change both together. chezmoi reruns this only when one of them changes
+# (their hashes:
+#   {{ include "pkglist.txt" | sha256sum }} pkglist.txt
+#   {{ include "pkglist-desktop.txt" | sha256sum }} pkglist-desktop.txt
+#   {{ include "aurlist.txt" | sha256sum }} aurlist.txt
+#   {{ include "aurlist-desktop.txt" | sha256sum }} aurlist-desktop.txt).
+# Never upgrades or uninstalls anything.
+set -euo pipefail
+
+# This machine's role: set archRole to "desktop" or "server" under [data] in
+# its ~/.config/chezmoi/chezmoi.toml (local, never synced). Unset means shared
+# packages only.
+{{ if hasKey . "archRole" -}}
+role={{ .archRole | toString | squote }}
+{{ else -}}
+role=
+{{ end }}
+src={{ .chezmoi.sourceDir | quote }}
+case "$role" in
+desktop)
+	lists=("$src/pkglist.txt" "$src/pkglist-desktop.txt")
+	aur_lists=("$src/aurlist.txt" "$src/aurlist-desktop.txt")
+	;;
+server | "")
+	lists=("$src/pkglist.txt")
+	aur_lists=("$src/aurlist.txt")
+	;;
+*)
+	echo "arch-packages: unknown archRole '$role': set archRole to \"desktop\" or \"server\" under [data] in ~/.config/chezmoi/chezmoi.toml, then run chezmoi apply again" >&2
+	exit 1
+	;;
+esac
+
+# Package names in the given files, without comments and blank lines.
+names() {
+	awk '{ sub(/#.*/, ""); for (i = 1; i <= NF; i++) print $i }' "$@"
+}
+
+# Of those names, the ones that aren't installed. pacman -Qq compares exact
+# names and needs no root. (pacman -T would count a provider as the package,
+# e.g. pipewire-pulse as pulseaudio.)
+installed=$(pacman -Qq | LC_ALL=C sort)
+missing_from() {
+	names "$@" | LC_ALL=C sort -u | LC_ALL=C comm -23 - <(printf '%s\n' "$installed")
+}
+
+mapfile -t repo_missing < <(missing_from "${lists[@]}")
+mapfile -t aur_missing < <(missing_from "${aur_lists[@]}")
+
+# Installing onto a system that is behind pacman's package list is a partial
+# upgrade, which Arch doesn't support: a new dependency can need a newer
+# library than an installed package allows. So stop before installing anything.
+# pacman -Qu exits 1 when nothing is pending, and marks IgnorePkg entries.
+if ((${#repo_missing[@]} + ${#aur_missing[@]})); then
+	pending=$(pacman -Qu | grep -cv '\[ignored\]$' || true)
+	if ((pending)); then
+		echo "arch-packages: nothing installed, because package upgrades are pending ($pending). Run sudo pacman -Syu, then chezmoi apply again. Missing: ${repo_missing[*]} ${aur_missing[*]}" >&2
+		exit 1
+	fi
+fi
+
+if ((${#repo_missing[@]})); then
+	echo "arch-packages: installing from the repos: ${repo_missing[*]}"
+	sudo pacman -S --needed "${repo_missing[@]}"
+fi
+
+if ((${#aur_missing[@]})); then
+	if ! command -v yay >/dev/null; then
+		echo "arch-packages: yay isn't installed: install it from the AUR (https://aur.archlinux.org/packages/yay), then run chezmoi apply again" >&2
+		exit 1
+	fi
+	echo "arch-packages: installing from the AUR: ${aur_missing[*]}"
+	yay -S --needed "${aur_missing[@]}"
+fi
+
+if ((${#repo_missing[@]} + ${#aur_missing[@]} == 0)); then
+	echo "arch-packages: nothing missing"
+fi
+{{ end -}}

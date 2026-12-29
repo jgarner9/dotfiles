@@ -1,0 +1,28 @@
+#!/bin/bash
+# Builds Claude Code's status line (claude-statusline/) into ~/.local/bin.
+# chezmoi reruns this only when its rendered contents change, which is when
+# the source or the Go toolchain's location does:
+{{- range list "go.mod" "main.go" "git.go" "render.go" }}
+#   {{ . }} {{ include (joinPath "claude-statusline" .) | sha256sum }}
+{{- end }}
+#   go at {{ lookPath "go" | default "(not on PATH)" }}
+set -euo pipefail
+
+# A first apply on a new Mac installs Go just before this, off PATH.
+if ! command -v go >/dev/null && [[ -x /opt/homebrew/bin/go ]]; then
+	PATH=/opt/homebrew/bin:$PATH
+fi
+if ! command -v go >/dev/null; then
+	echo "claude-statusline: Go isn't installed, so Claude Code has no status line. Install Go, then run chezmoi apply again." >&2
+	exit 0
+fi
+
+mkdir -p "$HOME/.local/bin"
+cd {{ joinPath .chezmoi.sourceDir "claude-statusline" | quote }}
+# Build beside the target and rename, so a running session never starts a
+# half-written file.
+tmp=$(mktemp "$HOME/.local/bin/.claude-statusline.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$tmp" .
+chmod 755 "$tmp"
+mv -f "$tmp" "$HOME/.local/bin/claude-statusline"

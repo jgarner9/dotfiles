@@ -1,0 +1,19 @@
+# Secret scan for this public repo: gitleaks' default rules, plus details
+# that aren't credentials but should stay in chezmoi data.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "private-ipv4"
+description = "Private network address: put it in chezmoi data"
+regex = '''\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}\b'''
+
+[[rules]]
+id = "tailnet-name"
+description = "Tailscale network name: put it in chezmoi data"
+regex = '''[a-z0-9-]+\.ts\.net\b'''
+
+[[rules]]
+id = "personal-email"
+description = "Personal email address: put it in chezmoi data"
+regex = '''(?i)[a-z0-9._%+-]+@(?:icloud|me|gmail|outlook|hotmail|proton|protonmail)\.(?:com|me)\b'''

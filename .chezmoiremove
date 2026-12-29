@@ -1,0 +1,22 @@
+# Files that used to be managed here and should go from $HOME on the next
+# apply. Listed one by one, so anything added beside them by hand stays.
+
+# OpenCode's old Bud agent suite (DOT-29)
+.config/opencode/agents/bud.md
+.config/opencode/agents/docs-keeper.md
+.config/opencode/agents/reviewer.md
+.config/opencode/agents/scout.md
+.config/opencode/agents/shipper.md
+.config/opencode/agents/tester.md
+.config/opencode/agents/toolsmith.md
+.config/opencode/agents/workshop.md
+.config/opencode/commands/bench.md
+.config/opencode/commands/check.md
+.config/opencode/commands/handoff.md
+.config/opencode/commands/metrics.md
+.config/opencode/docs/AGENT-SUITE.md
+.config/opencode/docs/GLOSSARY.md
+.config/opencode/docs/adr/0001-model-tier-policy.md
+.config/opencode/skills/new-project-agent/SKILL.md
+.config/opencode/skills/new-project-agent/references/agent-template.md
+.config/opencode/skills/new-project-agent/references/permission-cookbook.md

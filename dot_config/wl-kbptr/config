@@ -1,0 +1,46 @@
+# wl-kbptr: keyboard hint clicking. Palette from waybar tokens/colors.css
+# (primary #88d1ec, tertiary #c3c3eb, error #ffb4ab, surface #0f1416/#1b2023).
+# Colours are #rrggbbaa. Keybinds live in ~/.config/hypr/hyprland.lua (SUPER+SHIFT+G,
+# SUPER+CTRL+G, and `a` inside cursor mode). `wl-kbptr --help-config` lists every option.
+
+[general]
+# Default when run bare; the keybinds pass their own -o modes=...
+modes=floating,click
+
+[mode_floating]
+# Hints on detected UI elements (needs the OpenCV build).
+source=detect
+label_color=#88d1ecff
+label_select_color=#c3c3ebff
+unselectable_bg_color=#0f141680
+selectable_bg_color=#1b2023b3
+selectable_border_color=#88d1ec80
+label_font_family=IntoneMono Nerd Font
+label_font_size=12 50% 100
+
+[mode_tile]
+# Two-letter grid over the whole screen (fallback when detection misses something).
+label_color=#88d1ecff
+label_select_color=#c3c3ebff
+unselectable_bg_color=#0f141680
+selectable_bg_color=#1b202366
+selectable_border_color=#40484cb3
+label_font_family=IntoneMono Nerd Font
+label_font_size=8 50% 100
+
+[mode_bisect]
+label_color=#dee3e6ff
+label_font_family=IntoneMono Nerd Font
+label_font_size=20
+label_padding=12
+pointer_size=20
+pointer_color=#ffb4abdd
+unselectable_bg_color=#0f141680
+even_area_bg_color=#88d1ec1a
+even_area_border_color=#88d1ec66
+odd_area_bg_color=#c3c3eb1a
+odd_area_border_color=#c3c3eb66
+history_border_color=#40484c99
+
+[mode_click]
+button=left

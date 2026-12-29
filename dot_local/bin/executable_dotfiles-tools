@@ -1,0 +1,237 @@
+#!/usr/bin/env bash
+# Finds and installs what these dotfiles need and this machine lacks: tools no
+# package list installs, and packages the lists name (Brewfile on macOS,
+# pkglist*.txt and aurlist*.txt on Arch). Works on macOS (bash 3.2) and Linux.
+#
+#   dotfiles-tools            ask about what is missing, then install it
+#   dotfiles-tools missing    print what is missing on one short line, and exit
+#   dotfiles-tools list       print everything missing, one name per line
+#
+# .zshrc runs `missing` in the background when a shell starts. To leave a tool
+# or a package out on one machine, set DOTFILES_TOOLS_SKIP="claude steam" in
+# ~/.zshrc.local.
+#
+# To add a tool, add its command name to `tools` and a case to `describe` and
+# `install_tool`. To add a package, add it to its list.
+set -euo pipefail
+
+tools="claude"
+
+describe() {
+	case $1 in
+	claude) echo "Claude Code, with Anthropic's installer (https://claude.ai/install.sh) into ~/.local/bin" ;;
+	esac
+}
+
+install_tool() {
+	case $1 in
+	claude) run_installer https://claude.ai/install.sh ;;
+	esac
+}
+
+# Download the whole script before running any of it, so a connection that
+# drops halfway can't leave half an installer executed.
+run_installer() {
+	local script status=0
+	script=$(mktemp)
+	if curl -fsSL --proto '=https' -o "$script" "$1"; then
+		bash "$script" || status=$?
+	else
+		status=$?
+		echo "dotfiles-tools: couldn't download $1" >&2
+	fi
+	rm -f "$script"
+	return "$status"
+}
+
+skipped() {
+	case " ${DOTFILES_TOOLS_SKIP:-} $cask_skip " in *" $1 "*) return 0 ;; esac
+	return 1
+}
+
+# Drop the skipped names from the names on stdin.
+unskipped() {
+	local name
+	while IFS= read -r name; do
+		skipped "$name" || echo "$name"
+	done
+}
+
+missing_tools() {
+	local tool
+	for tool in $tools; do
+		command -v "$tool" >/dev/null || echo "$tool"
+	done | unskipped
+}
+
+# Where the lists are, and this machine's chezmoi data. Without chezmoi there
+# are no lists to compare, and only the tools are checked.
+src='' role='' cask_skip=''
+read_chezmoi() {
+	local data
+	command -v chezmoi >/dev/null || return 0
+	data=$(chezmoi execute-template '{{ .chezmoi.sourceDir }}
+{{ get . "archRole" }}
+{{ get . "brewCaskSkip" }}') || return 0
+	{
+		IFS= read -r src
+		IFS= read -r role
+		IFS= read -r cask_skip
+	} <<<"$data" || true
+}
+
+# Package names in the given Arch lists, without comments and blank lines.
+names() {
+	awk '{ sub(/#.*/, ""); for (i = 1; i <= NF; i++) print $i }' "$@"
+}
+
+# The names on stdin that pacman doesn't have installed, by exact name.
+not_in_pacman() {
+	LC_ALL=C sort -u | LC_ALL=C comm -23 - <(pacman -Qq | LC_ALL=C sort) | unskipped
+}
+
+# The same lists as run_onchange_after_arch-packages.sh.tmpl.
+missing_repo() {
+	[[ -n $src ]] && command -v pacman >/dev/null || return 0
+	if [[ $role == desktop ]]; then
+		names "$src/pkglist.txt" "$src/pkglist-desktop.txt"
+	else
+		names "$src/pkglist.txt"
+	fi | not_in_pacman
+}
+missing_aur() {
+	[[ -n $src ]] && command -v pacman >/dev/null || return 0
+	if [[ $role == desktop ]]; then
+		names "$src/aurlist.txt" "$src/aurlist-desktop.txt"
+	else
+		names "$src/aurlist.txt"
+	fi | not_in_pacman
+}
+
+# How many upgrades pacman already knows about, without the ignored ones.
+# Installing before those is a partial upgrade, which Arch doesn't support.
+pending_upgrades() {
+	pacman -Qu | grep -cv '\[ignored\]$' || true
+}
+
+# Homebrew's own check starts Ruby, which is too slow for every new shell. An
+# installed formula has a link in opt/ (aliases such as `python` too), and an
+# installed cask a folder in Caskroom/, so looking for those is enough.
+brew_prefix=${HOMEBREW_PREFIX:-/opt/homebrew}
+missing_brew() {
+	[[ -n $src && $(uname) == Darwin && -d $brew_prefix ]] || return 0
+	local kind name
+	sed -nE 's/^(brew|cask) "([^"]+)".*/\1 \2/p' "$src/Brewfile" |
+		while read -r kind name; do
+			case $kind in
+			brew) [[ -e $brew_prefix/opt/${name##*/} ]] || echo "$name" ;;
+			cask) [[ -d $brew_prefix/Caskroom/${name##*/} ]] || echo "$name" ;;
+			esac
+		done | unskipped
+}
+
+list_missing() {
+	missing_tools
+	missing_repo
+	missing_aur
+	missing_brew
+}
+
+# One line for the shell's notice: every name when there are few, else the
+# first five and a count.
+summary() {
+	awk '
+		{ name[NR] = $0 }
+		END {
+			shown = NR > 6 ? 5 : NR
+			for (i = 1; i <= shown; i++) line = line (i > 1 ? " " : "") name[i]
+			if (NR > shown) line = line " and " NR - shown " more"
+			print line
+		}'
+}
+
+confirm() {
+	local answer
+	read -r -p "$1 [y/N] " answer || answer=""
+	case $answer in
+	[yY] | [yY][eE][sS]) return 0 ;;
+	esac
+	return 1
+}
+
+# Ask once for a group of packages, then run the command with their names.
+# Usage: install_packages <where from> <names> <command...>
+install_packages() {
+	local from=$1 list=$2 packages
+	shift 2
+	[[ -n $list ]] || return 0
+	read -r -a packages <<<"${list//$'\n'/ }"
+	echo "Missing from $from: ${packages[*]}"
+	if ! confirm "Install them?"; then
+		echo "Skipped."
+		return 0
+	fi
+	"$@" "${packages[@]}"
+}
+
+# brew bundle rather than brew install, because it also adds the taps. It
+# takes the whole Brewfile, so name what to leave out.
+install_brew() {
+	HOMEBREW_BUNDLE_CASK_SKIP="${HOMEBREW_BUNDLE_CASK_SKIP:-} $cask_skip ${DOTFILES_TOOLS_SKIP:-}" \
+		HOMEBREW_BUNDLE_BREW_SKIP="${HOMEBREW_BUNDLE_BREW_SKIP:-} ${DOTFILES_TOOLS_SKIP:-}" \
+		brew bundle --no-upgrade --file="$src/Brewfile"
+}
+
+install_aur() {
+	if ! command -v yay >/dev/null; then
+		echo "dotfiles-tools: yay isn't installed: install it from https://aur.archlinux.org/packages/yay" >&2
+		return 1
+	fi
+	yay -S --needed "$@"
+}
+
+case ${1:-install} in
+missing)
+	read_chezmoi
+	list_missing | summary
+	;;
+list)
+	read_chezmoi
+	list_missing
+	;;
+install)
+	read_chezmoi
+	if [[ -z $(list_missing) ]]; then
+		echo "dotfiles-tools: nothing missing"
+		exit 0
+	fi
+	if [[ ! -t 0 ]]; then
+		echo "dotfiles-tools: missing: $(list_missing | summary). Run it in a terminal, because it asks before installing." >&2
+		exit 1
+	fi
+	failed=0
+	for tool in $(missing_tools); do
+		if confirm "Install $(describe "$tool")?"; then
+			install_tool "$tool" || failed=1
+		else
+			echo "Skipped $tool."
+		fi
+	done
+	if [[ -n $(missing_repo)$(missing_aur) ]]; then
+		pending=$(pending_upgrades)
+		if ((pending)); then
+			echo "dotfiles-tools: Arch packages are missing, but upgrades are pending ($pending). Run sudo pacman -Syu, then dotfiles-tools again." >&2
+			failed=1
+		else
+			install_packages "the Arch repos" "$(missing_repo)" sudo pacman -S --needed || failed=1
+			install_packages "the AUR" "$(missing_aur)" install_aur || failed=1
+		fi
+	fi
+	install_packages "Homebrew" "$(missing_brew)" install_brew || failed=1
+	exit "$failed"
+	;;
+*)
+	echo "usage: dotfiles-tools [install|missing|list]" >&2
+	exit 2
+	;;
+esac

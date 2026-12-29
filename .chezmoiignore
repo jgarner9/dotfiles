@@ -1,0 +1,87 @@
+README.md
+CLAUDE.md
+LICENSE
+LICENSES
+LICENSES/**
+THIRD-PARTY-NOTICES.md
+docs
+docs/**
+Brewfile
+pkglist.txt
+pkglist-desktop.txt
+aurlist.txt
+aurlist-desktop.txt
+claude-statusline
+claude-statusline/**
+
+{{- /*
+  OS split. Each machine only gets the files for its own OS:
+
+    Arch only:   Hyprland, waybar, wl-kbptr, ~/.config/zsh/arch.zsh
+    macOS only:  ~/.zprofile, ~/.config/zsh/macos.zsh, kitty/macos.conf, AeroSpace
+    Linux only:  kitty/linux.conf (kitty includes ${KITTY_OS}.conf)
+
+  Everything else is shared. To add an OS-specific file, put it under its
+  OS's block below.
+*/}}
+{{- $arch := false }}
+{{- if eq .chezmoi.os "linux" }}
+{{-   if or (eq .chezmoi.osRelease.id "arch") (contains "arch" (get .chezmoi.osRelease "idLike" | toString)) }}
+{{-     $arch = true }}
+{{-   end }}
+{{- end }}
+
+{{ if not $arch }}
+# Arch-only
+.config/hypr
+.config/hypr/**
+.config/waybar
+.config/waybar/**
+.config/zsh/arch.zsh
+.config/wl-kbptr
+.config/wl-kbptr/**
+arch-ssh-agent.sh
+arch-packages.sh
+{{ end }}
+
+{{ if ne .chezmoi.os "darwin" }}
+# macOS-only (.zprofile sets Homebrew options and loads the macOS keychain;
+# .zshenv is shared and templated per OS)
+.zprofile
+.config/aerospace
+.config/aerospace/**
+.config/zsh/macos.zsh
+.config/kitty/macos.conf
+{{ end }}
+
+{{ if ne .chezmoi.os "linux" }}
+# Linux-only
+.config/kitty/linux.conf
+{{ end }}
+
+# The opencode config is its own git repository. Its .git directory is not
+# dotfiles, so it is neither committed nor applied.
+.config/opencode/.git
+.config/opencode/.git/**
+
+# Handoff notes under the Neovim config are working state, not dotfiles.
+.config/nvim/.opencode
+.config/nvim/.opencode/**
+
+{{- /*
+  Dev box (devbox = true in chezmoi data; see docs/adr/0009). An allowlist: it
+  gets Claude Code and git settings only, so a new dotfile stays out of the
+  container until it's named here. chezmoi lets every ! line win over every
+  ignore line, so don't list a file here that another block must ignore.
+*/}}
+{{ if eq (get . "devbox" | toString) "true" }}
+**
+!.claude
+!.claude/**
+!.config
+!.config/git
+!.config/git/**
+!.local
+!.local/bin
+!claude-statusline.sh
+{{ end }}

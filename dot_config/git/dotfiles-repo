@@ -1,0 +1,4 @@
+# Included by ~/.config/git/config only inside a clone of the dotfiles repo.
+# The path is relative to the root of the clone.
+[core]
+	hooksPath = .githooks

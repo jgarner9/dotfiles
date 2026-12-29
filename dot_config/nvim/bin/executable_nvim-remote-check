@@ -1,0 +1,224 @@
+#!/bin/sh
+# nvim-remote-check: check this Neovim config on a remote machine, in the
+# SSH or mosh session it will be used from, and print the results as a
+# Markdown block for docs/reference/remote.md (plan ticket 14).
+#
+# Run it on the remote machine (the Arch desktop or the home server), from a
+# session opened on the Mac: once over `ssh`, once over `mosh`. It asks a few
+# questions that only someone at the Mac can answer.
+#
+# Usage: nvim-remote-check              run every check
+#        nvim-remote-check -h | --help  print the usage
+# Exit 0: every check ran; the results block was printed (it may hold failures).
+# Exit 2: the tool itself could not run.
+
+fail() {
+    printf 'nvim-remote-check: %s\n' "$*" >&2
+    exit 2
+}
+
+case ${1-} in
+    -h|--help)
+        sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+        exit 0
+        ;;
+    '') ;;
+    *) fail "unknown argument: $1" ;;
+esac
+
+if ! ( : < /dev/tty ) 2>/dev/null || ! ( : >> /dev/tty ) 2>/dev/null
+then
+    fail 'no terminal. Run it in the SSH or mosh session to check.'
+fi
+command -v nvim >/dev/null 2>&1 || fail 'nvim is not on PATH'
+
+here=$(cd "$(dirname "$0")" && pwd) || fail 'cannot find its own directory'
+for tool in nvim-startup nvim-check
+do
+    [ -x "$here/$tool" ] || fail "$tool is not next to this script in $here"
+done
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/nvim-remote-check.XXXXXX") ||
+    fail 'cannot create a temporary directory'
+trap 'rm -rf "$work"' EXIT
+
+# ask QUESTION CHOICES: print the question, read one answer from the terminal
+# until it is one of the space-separated CHOICES, and print it to stdout.
+ask() {
+    while :
+    do
+        printf '%s [%s] ' "$1" "$(printf '%s' "$2" | tr ' ' '/')" > /dev/tty
+        IFS= read -r answer < /dev/tty || answer=
+        for choice in $2
+        do
+            [ "$answer" = "$choice" ] && { printf '%s' "$answer"; return; }
+        done
+    done
+}
+
+step() {
+    printf '\n== %s\n' "$*" > /dev/tty
+}
+
+# --- 1. The session ---------------------------------------------------------
+
+# mosh sets no variable of its own, so the process tree is searched for
+# mosh-server. SSH_CONNECTION is also set under mosh, because mosh starts its
+# server over ssh, so mosh is checked first.
+transport=local
+pid=$$
+while [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null
+do
+    comm=$(ps -o comm= -p "$pid" 2>/dev/null)
+    case $comm in
+        mosh-server*) transport=mosh; break ;;
+    esac
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+done
+if [ "$transport" = local ] && [ -n "${SSH_CONNECTION-}${SSH_TTY-}" ]
+then
+    transport=ssh
+fi
+
+host=$(uname -n)
+nvim_version=$(nvim --version | awk 'NR == 1 { print; exit }')
+step "Session: $transport on $host, TERM=${TERM-unset}, COLORTERM=${COLORTERM-unset}${TMUX:+, inside tmux}"
+[ "$transport" = local ] &&
+    printf 'This does not look like an SSH or mosh session; the results say "local".\n' > /dev/tty
+
+# --- 2. Plugins and Mason's tools -------------------------------------------
+
+# Every plugin in the lockfile must be installed, and every tool in Mason's
+# list. Headless Neovim reads both from disk only; it installs nothing.
+probe_installed() {
+    NVIM_RC_OUT="$work/installed" nvim --headless -n \
+        -c 'lua
+            local out = {}
+            local lock = vim.fn.stdpath("config") .. "/nvim-pack-lock.json"
+            local ok, data = pcall(function() return vim.json.decode(table.concat(vim.fn.readfile(lock), "\n")) end)
+            local have = {}
+            for _, p in ipairs(vim.pack.get()) do if p.active or vim.uv.fs_stat(p.path) then have[p.spec.name] = true end end
+            for name in pairs(ok and data.plugins or {}) do
+              if not have[name] then table.insert(out, "plugin " .. name) end
+            end
+            local reg_ok, reg = pcall(require, "mason-registry")
+            for _, name in ipairs({ "gopls", "pyright", "typescript-language-server", "ruby-lsp", "clangd", "lua-language-server", "tree-sitter-cli" }) do
+              if not reg_ok or not reg.is_installed(name) then table.insert(out, "mason " .. name) end
+            end
+            vim.fn.writefile(out, vim.env.NVIM_RC_OUT)' \
+        -c 'qa!' < /dev/null > /dev/null 2>&1
+}
+
+step 'Plugins from the lockfile and Mason tools'
+probe_installed
+if [ -s "$work/installed" ]
+then
+    printf 'Not installed yet:\n' > /dev/tty
+    sed 's/^/    /' "$work/installed" > /dev/tty
+    printf 'A first launch installs them. Start nvim now, accept the plugin install,\n' > /dev/tty
+    printf 'wait until Mason says each tool is installed, then quit with :qa.\n' > /dev/tty
+    if [ "$(ask 'Start nvim for the first launch now?' 'y n')" = y ]
+    then
+        nvim < /dev/tty > /dev/tty 2>&1
+        probe_installed
+    fi
+fi
+if [ -s "$work/installed" ]
+then
+    first_launch="missing: $(tr '\n' ',' < "$work/installed" | sed 's/,$//; s/,/, /g')"
+else
+    first_launch='everything installed'
+fi
+printf '%s\n' "$first_launch" > /dev/tty
+
+# --- 3. Health: runtimes for Mason's tools (open question 4) ----------------
+
+step 'Health check (bin/nvim-check)'
+"$here/nvim-check" > "$work/health" 2>&1
+health_status=$?
+sed 's/^/    /' "$work/health" > /dev/tty
+missing_cmds=
+for cmd in node go ruby cc unzip rg fd tree-sitter opencode claude
+do
+    command -v "$cmd" >/dev/null 2>&1 || missing_cmds="$missing_cmds $cmd"
+done
+missing_cmds=${missing_cmds# }
+
+# --- 4. Clipboard and colours, from inside Neovim with a screen ------------
+
+# Neovim picks its clipboard tool on first use. Over SSH there is no local
+# clipboard tool, so it should pick OSC 52, which it only does once the
+# terminal has answered its query for OSC 52 support; the probe waits a
+# second for that answer, then copies a token with "+ and quits.
+step 'Clipboard and colours'
+printf 'Neovim opens and quits by itself. If it stops at "Press ENTER", press Enter.\n' > /dev/tty
+token="nvim-remote-check-$(date +%s)"
+NVIM_RC_OUT="$work/screen" NVIM_RC_TOKEN="$token" nvim -n \
+    --cmd 'autocmd UIEnter * ++once call timer_start(1000, {-> v:lua.vim.cmd("lua NvimRemoteCheck()")})' \
+    --cmd 'lua function NvimRemoteCheck()
+        local tf = vim.g.termfeatures or {}
+        local provider = vim.fn["provider#clipboard#Executable"]()
+        vim.fn.setreg("+", vim.env.NVIM_RC_TOKEN)
+        local normal = vim.api.nvim_get_hl(0, { name = "Normal" })
+        vim.fn.writefile({
+          "provider=" .. (provider ~= "" and provider or "none"),
+          "osc52_detected=" .. tostring(tf.osc52 == true),
+          "termguicolors=" .. tostring(vim.o.termguicolors),
+          "colorscheme=" .. (vim.g.colors_name or "none"),
+          "normal_bg=" .. (normal.bg and string.format("#%06x", normal.bg) or "none"),
+        }, vim.env.NVIM_RC_OUT)
+        vim.defer_fn(function() vim.cmd("qa!") end, 300)
+      end' \
+    < /dev/tty > /dev/tty 2>&1
+[ -s "$work/screen" ] || printf 'clipboard probe wrote nothing\n' > "$work/screen"
+sed 's/^/    /' "$work/screen" > /dev/tty
+
+printf 'Neovim just copied this text with "+y:\n    %s\n' "$token" > /dev/tty
+printf 'Paste on the Mac (for example in Notes) and compare.\n' > /dev/tty
+clip=$(ask 'Did the Mac get exactly that text?' 'y n')
+
+printf '\nThese blocks use the Matrix palette (#0a0e0a, #2eff6a, #30b3ff, #c770ff):\n' > /dev/tty
+printf '    \033[48;2;10;14;10m    \033[48;2;46;255;106m    \033[48;2;48;179;255m    \033[48;2;199;112;255m    \033[0m\n' > /dev/tty
+printf 'Open nvim here and on the Mac side by side (any file), and compare.\n' > /dev/tty
+colours=$(ask 'Do the colours match the Mac?' 'y n')
+
+# --- 5. Startup time --------------------------------------------------------
+
+step 'Startup with a screen (bin/nvim-startup)'
+"$here/nvim-startup" > "$work/startup" 2>&1
+startup_status=$?
+sed 's/^/    /' "$work/startup" > /dev/tty
+startup=$(awk -F 'median ' '/median/ { split($2, a, " "); print a[1]; exit }' "$work/startup")
+
+# --- 6. Relative line numbers (open question 8) -----------------------------
+
+step 'Relative line numbers'
+printf 'nvim opens a long Lua file from its own runtime, read-only, with\n' > /dev/tty
+printf 'relative numbers on. Hold j for about three seconds, then k.\n' > /dev/tty
+printf 'Then type :set nornu, do the same, and compare. Quit with :qa.\n' > /dev/tty
+printf 'Press Enter to start.' > /dev/tty
+read -r _ < /dev/tty
+# Help files turn line numbers off, so a Lua file is used: it also has
+# treesitter highlighting, as real editing does. The config no longer turns
+# relative numbers on, so this run does.
+nvim -n -R +'set relativenumber' +'lua vim.cmd.edit(vim.fn.fnameescape(vim.api.nvim_get_runtime_file("lua/vim/lsp.lua", false)[1]))' < /dev/tty > /dev/tty 2>&1
+lag=$(ask 'With relative numbers on, was there lag?' 'none some bad')
+
+# --- The results ------------------------------------------------------------
+
+yn() { [ "$1" = y ] && printf 'yes' || printf '**no**'; }
+get() { sed -n "s/^$1=//p" "$work/screen"; }
+
+printf '\nCopy this block into docs/reference/remote.md:\n\n'
+cat <<EOF
+### $host over $transport ($(date +%Y-%m-%d))
+
+- Neovim: $nvim_version; TERM=${TERM-unset}, COLORTERM=${COLORTERM-unset}${TMUX:+, inside tmux}
+- First launch: $first_launch
+- Health check: $( [ "$health_status" = 0 ] && printf 'no errors' || printf '**errors** (exit %s)' "$health_status")
+- Not on PATH: ${missing_cmds:-nothing}
+- Clipboard: provider $(get provider), OSC 52 detected $(get osc52_detected); "+y reached the Mac: $(yn "$clip")
+- Colours: termguicolors $(get termguicolors), colorscheme $(get colorscheme), Normal bg $(get normal_bg); match the Mac: $(yn "$colours")
+- Startup with a screen: $( [ "$startup_status" = 0 ] && printf 'median %s ms (budget 150 ms)' "$startup" || printf '**failed** (exit %s)' "$startup_status")
+- Lag with relative numbers: $lag
+EOF

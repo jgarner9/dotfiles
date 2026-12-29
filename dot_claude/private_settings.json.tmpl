@@ -1,0 +1,123 @@
+{{- /*
+  Shared Claude Code settings. Most of this is the same on every machine;
+  per-OS differences live in the marked blocks below.
+*/ -}}
+{{- $arch := false -}}
+{{- if eq .chezmoi.os "linux" -}}
+{{-   if or (eq .chezmoi.osRelease.id "arch") (contains "arch" (get .chezmoi.osRelease "idLike" | toString)) -}}
+{{-     $arch = true -}}
+{{-   end -}}
+{{- end -}}
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "defaultMode": "default",
+    "allow": [
+      "WebSearch",
+      "Bash(pwd)",
+      "Bash(ls)",
+      "Bash(ls *)",
+      "Bash(tree)",
+      "Bash(tree *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(file *)",
+      "Bash(which *)",
+      "Bash(rg *)",
+      "Bash(grep *)",
+      "Bash(diff *)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log)",
+      "Bash(git log *)",
+      "Bash(git show)",
+      "Bash(git show *)",
+      "Bash(git blame *)",
+      "Bash(git remote -v)",
+      "Bash(go version)",
+      "Bash(go env)",
+      "Bash(go list *)",
+      "Bash(go doc *)",
+      "Bash(go vet *)",
+      "Bash(go build)",
+      "Bash(go build *)",
+      "Bash(go test)",
+      "Bash(go test *)",
+      "Bash(chezmoi status)",
+      "Bash(chezmoi status *)",
+      "Bash(chezmoi diff)",
+      "Bash(chezmoi diff *)",
+      "Bash(chezmoi managed)",
+      "Bash(chezmoi managed *)",
+      "Bash(chezmoi doctor)",
+      "Bash(gh repo view *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list)",
+{{- if eq .chezmoi.os "darwin" }}
+      "Bash(brew list)",
+      "Bash(brew list *)",
+      "Bash(brew info *)",
+{{- end }}
+{{- if $arch }}
+      "Bash(pacman -Q)",
+      "Bash(pacman -Q *)",
+      "Bash(pacman -Ss *)",
+      "Bash(pacman -Si *)",
+      "Bash(systemctl status *)",
+      "Bash(systemctl --user status *)",
+{{- end }}
+      "Bash(gh issue list *)"
+    ],
+    "ask": [
+      "Bash(rm *)",
+      "Bash(git push)",
+      "Bash(git push *)",
+      "Bash(git reset --hard)",
+      "Bash(git reset --hard *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(~/.ssh/id_*)",
+      "Read(~/.aws/credentials)"
+    ]
+  },
+{{- /* Without herdr's hook script this would fail in every session. Keep the
+command exactly as herdr writes it, or its installer adds a second one. */}}
+{{- if stat (joinPath .chezmoi.homeDir ".claude/hooks/herdr-agent-state.sh") }}
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '{{ .chezmoi.homeDir }}/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+{{- end }}
+  "enabledPlugins": {
+    "gopls-lsp@claude-plugins-official": true
+  },
+  "agentPushNotifEnabled": true,
+  "tui": "fullscreen",
+  "theme": "custom:matrix",
+  "statusLine": {
+    "type": "command",
+    "command": "'{{ .chezmoi.homeDir }}/.local/bin/claude-statusline'",
+    "refreshInterval": 1
+  }
+}
